@@ -27,11 +27,34 @@ function validate(db){
  ensure(d.testOnly===true,'Solo allegati TEST');ensure(targets.includes(d.archivio)&&db.workflow[d.archivio].some(x=>x.id===d.riferimentoId),'Collegamento allegato inesistente');
  if(d.rapportoId)ensure(d.archivio==='interventi'&&db.rapporti.some(r=>r.id===d.rapportoId&&r.interventoId===d.riferimentoId),'Rapporto non appartenente all’intervento');
  ensure(typeof d.creato==='string'&&Number.isFinite(Date.parse(d.creato)),'Data allegato non valida');fileCheck(d);total+=d.bytes;ensure(total<=MAX_TOTAL,'Archivio allegati oltre 2 MiB');
- }return true;
+ }
+ const records=new Map(db.allegati303.map(d=>[d.id,d])),replaced=new Set();
+ for(const d of db.allegati303){
+  if(d.precedenteId===undefined)continue;
+  const parent=records.get(d.precedenteId);
+  ensure(parent&&parent.id!==d.id&&!replaced.has(parent.id),'Storico allegati mancante, ciclico o ramificato');
+  replaced.add(parent.id);
+  ensure(typeof d.motivazione==='string'&&d.motivazione.trim().length>0&&d.motivazione.length<=500,'Motivazione revisione obbligatoria (massimo 500 caratteri)');
+  ensure(['tipo','archivio','riferimentoId','rapportoId'].every(k=>(d[k]||null)===(parent[k]||null)),'La revisione deve mantenere categoria e collegamenti');
+  const seen=new Set([d.id]);let current=parent;
+  while(current){ensure(!seen.has(current.id),'Storico allegati ciclico');seen.add(current.id);current=records.get(current.precedenteId);}
+ }
+ return true;
 }
 function prepare({id,nome,mime,tipo,archivio,riferimentoId,rapportoId},bytes){ensure(bytes instanceof Uint8Array&&bytes.length<=MAX_FILE,'File oltre 1 MiB');const d={id,nome,mime,tipo,archivio,riferimentoId,rapportoId:rapportoId||null,bytes:bytes.length,base64:encode(bytes),crc32:crc(bytes),testOnly:true,creato:new Date().toISOString()};fileCheck(d);return d;}
 function add(db,rev,item){validate(db);ensure(db.revision===rev,'Conflitto revisione: ricaricare');const next=copy(db);next.allegati303=next.allegati303||[];next.allegati303.push(copy(item));next.revision++;next.audit.push({revision:next.revision,azione:'allegato-TEST',riferimento:item.id});validate(next);return next;}
-function remove(db,rev,id){validate(db);ensure(db.revision===rev,'Conflitto revisione: ricaricare');ensure((db.allegati303||[]).some(x=>x.id===id),'Allegato inesistente');const next=copy(db);next.allegati303=next.allegati303.filter(x=>x.id!==id);next.revision++;next.audit.push({revision:next.revision,azione:'rimozione-allegato',riferimento:id});return next;}
+function remove(db,rev,id){validate(db);ensure(db.revision===rev,'Conflitto revisione: ricaricare');const item=(db.allegati303||[]).find(x=>x.id===id);ensure(item,'Allegato inesistente');ensure(!item.precedenteId&&!db.allegati303.some(x=>x.precedenteId===id),'Documento con storico: conservare tutte le revisioni');const next=copy(db);next.allegati303=next.allegati303.filter(x=>x.id!==id);next.revision++;next.audit.push({revision:next.revision,azione:'rimozione-allegato',riferimento:id});validate(next);return next;}
+function revise(db,rev,previousId,item,reason){
+ validate(db);ensure(db.revision===rev,'Conflitto revisione: ricaricare');
+ const previous=(db.allegati303||[]).find(x=>x.id===previousId);ensure(previous,'Documento da revisionare inesistente');
+ ensure(!db.allegati303.some(x=>x.precedenteId===previousId),'Revisionare soltanto la versione corrente');
+ ensure(item.precedenteId===undefined&&item.motivazione===undefined,'Metadati revisione riservati');
+ const next=add(db,rev,{...copy(item),precedenteId:previousId,motivazione:reason});
+ next.audit[next.audit.length-1]={revision:next.revision,azione:'revisione-allegato',riferimento:item.id,precedenteId:previousId,motivazione:reason};
+ return next;
+}
+function history(db,id){validate(db);const all=db.allegati303||[],records=new Map(all.map(x=>[x.id,x]));let item=records.get(id);ensure(item,'Allegato inesistente');while(item.precedenteId)item=records.get(item.precedenteId);const result=[];while(item){result.push(copy(item));item=all.find(x=>x.precedenteId===item.id);}return result;}
+function search(db,{interventoId='',query='',tipo='',storico=false}={}){validate(db);ensure(typeof query==='string'&&typeof storico==='boolean','Filtro non valido');const all=db.allegati303||[],superseded=new Set(all.map(x=>x.precedenteId));const candidates=interventoId?dossier(db,interventoId):all;const q=query.trim().toLocaleLowerCase('it-IT');return candidates.filter(x=>(storico||!superseded.has(x.id))&&(!tipo||x.tipo===tipo)&&(!q||[x.nome,x.tipo,x.archivio,x.riferimentoId,x.rapportoId,x.motivazione].filter(Boolean).join(' ').toLocaleLowerCase('it-IT').includes(q))).map(copy);}
 function dossier(db,interventoId){validate(db);const i=db.workflow.interventi.find(x=>x.id===interventoId);ensure(i,'Intervento inesistente');const a=db.workflow.apparecchiature.find(x=>x.id===i.apparecchiaturaId),p=db.workflow.impianti.find(x=>x.id===a.impiantoId),s=db.workflow.sedi.find(x=>x.id===p.sedeId);const ids=[s.clienteId,s.id,p.id,a.id,i.id];return (db.allegati303||[]).filter(d=>ids[targets.indexOf(d.archivio)]===d.riferimentoId).map(copy);}
-return {MAX_FILE,MAX_TOTAL,targets,validate,prepare,add,remove,dossier,bytes:fileCheck};
+return {MAX_FILE,MAX_TOTAL,targets,validate,prepare,add,remove,revise,history,search,dossier,bytes:fileCheck};
 });
