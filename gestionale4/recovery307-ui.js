@@ -1,0 +1,23 @@
+(function(){'use strict';
+const api=window.ITERecovery307,shared=window.ITEIntegrated299,anchor=document.getElementById('ite-operations297');if(!api||!shared||!anchor)return;
+const el=(tag,text)=>{const x=document.createElement(tag);if(text)x.textContent=text;return x;};
+const panel=el('section');panel.id='ite-recovery307';panel.className='panel';panel.append(el('h2','Backup e recupero guidato TEST'));
+panel.append(el('p','Il ripristino sostituisce l’intero archivio condiviso, compresi fotografie e storico. Prima della sostituzione viene conservata una copia locale esatta dello stato precedente, anche se illeggibile. Esportare regolarmente anche una copia esterna.'));
+const health=el('p');health.id='recovery307-health';health.setAttribute('role','status');panel.append(health);
+const controls=el('div');controls.className='actions';panel.append(controls);const status=el('p');status.id='recovery307-status';status.setAttribute('role','status');
+function save(raw,name){const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function button(name,fn){const b=el('button',name);b.type='button';b.onclick=()=>{try{fn();}catch(e){status.textContent=e.message;}};controls.append(b);return b;}
+button('Esporta copia di emergenza',()=>save(api.emergency(localStorage),'ite-copia-browser-TEST.json'));
+button('Scarica copia precedente al ripristino',()=>save(api.previous(localStorage),'ite-copia-pre-ripristino-TEST.json'));
+button('Aggiorna stato archivio',()=>{refresh();status.textContent='Stato aggiornato';});
+const input=el('input');input.type='file';input.accept='.json,application/json';input.id='recovery307-file';const label=el('label','Scegli backup TEST da verificare ');label.htmlFor=input.id;label.append(input);panel.append(label);
+const preview=el('pre','Nessun backup selezionato.');preview.id='recovery307-preview';preview.style.whiteSpace='pre-wrap';panel.append(preview);
+const consent=el('input');consent.type='checkbox';consent.id='recovery307-consent';const consentLabel=el('label','Confermo di sostituire l’intero archivio con il backup verificato ');consentLabel.htmlFor=consent.id;consentLabel.append(consent);panel.append(consentLabel);
+const restore=el('button','Ripristina backup verificato');restore.type='button';restore.id='recovery307-restore';restore.disabled=true;panel.append(restore,status);anchor.before(panel);
+let candidate=null,serial=0;
+function refresh(){try{const state=shared.health();health.textContent=!state.exists?'Archivio browser vuoto':!state.valid?'Archivio illeggibile: esportare la copia di emergenza e scegliere un backup valido':state.stale?'Archivio aggiornato in un’altra scheda: ricaricare la pagina':'Archivio leggibile · revisione '+state.revision;if(state.blocked&&state.valid)health.textContent+=' · modifiche bloccate: recuperare o riaprire';}catch(e){health.textContent='Archivio non accessibile: '+e.message;}}
+input.onchange=async()=>{const request=++serial;candidate=null;consent.checked=false;restore.disabled=true;const file=input.files[0];if(!file){preview.textContent='Nessun backup selezionato.';return;}preview.textContent='Verifica del backup in corso…';status.textContent='Nessun dato modificato';try{if(file.size>=api.MAX_BACKUP)throw Error('Backup troppo grande');const expectedRaw=shared.health().raw,raw=await file.text();if(request!==serial)return;const result=api.preview(raw);candidate={raw:result.encoded,expectedRaw};preview.textContent=JSON.stringify(result.summary,null,2);status.textContent='Backup valido. Nessun dato modificato; confermare per ripristinare.';restore.disabled=!consent.checked;}catch(e){if(request!==serial)return;preview.textContent='Backup rifiutato: '+e.message;status.textContent='Archivio conservato senza modifiche';}};
+consent.onchange=()=>{restore.disabled=!candidate||!consent.checked;};
+restore.onclick=()=>{if(!candidate||!consent.checked)return;restore.disabled=true;try{shared.recover(candidate.raw,candidate.expectedRaw);candidate=null;consent.checked=false;input.value='';preview.textContent='Ripristino completato. La copia precedente è disponibile per lo scaricamento.';status.textContent='Archivio ripristinato e riletto; dati e allegati verificati';refresh();}catch(e){candidate=null;consent.checked=false;status.textContent='Ripristino non eseguito: '+e.message;preview.textContent='Selezionare nuovamente il backup prima di riprovare.';refresh();}};
+window.addEventListener('ite-integrated-change',refresh);window.addEventListener('storage',refresh);refresh();
+})();
