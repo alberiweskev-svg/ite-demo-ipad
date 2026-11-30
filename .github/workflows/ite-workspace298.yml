@@ -1,4 +1,4 @@
-name: ITE 4.0.308 integrated workspace and documents
+name: ITE 4.0.309 integrated workspace and documents
 on:
   push:
     branches: [sviluppo-4.0.0-base]
@@ -22,6 +22,8 @@ jobs:
       - run: node --check ite-local-pdf.js
       - run: node test-local-pdf.js
       - run: node test-pdf-local-reader.js
+      - run: node --check gestionale4/calendar309.js
+      - run: node --check gestionale4/calendar309-ui.js
       - run: node --check gestionale4/master308.js
       - run: node --check gestionale4/master308-ui.js
       - run: node --check gestionale4/recovery307.js
@@ -42,9 +44,10 @@ jobs:
       - run: node gestionale4/tests/report306.browser.cjs
       - run: node gestionale4/tests/recovery307.browser.cjs
       - run: node gestionale4/tests/master308.browser.cjs
+      - run: node gestionale4/tests/calendar309.browser.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: ITE-4.0.308-TEST-${{ matrix.tz == 'UTC' && 'UTC' || 'Rome' }}
+          name: ITE-4.0.309-TEST-${{ matrix.tz == 'UTC' && 'UTC' || 'Rome' }}
           path: |
             gestionale4/
             ite-integrated-core-225.js
