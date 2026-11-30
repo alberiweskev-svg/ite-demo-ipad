@@ -1,4 +1,4 @@
-name: ITE 4.0.303 integrated workspace and documents
+name: ITE 4.0.304 integrated workspace and documents
 on:
   push:
     branches: [sviluppo-4.0.0-base]
@@ -31,9 +31,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node gestionale4/tests/workspace298.browser.cjs
       - run: node gestionale4/tests/documents303.browser.cjs
+      - run: node gestionale4/tests/documents304.browser.cjs
       - uses: actions/upload-artifact@v4
         with:
-          name: ITE-4.0.303-TEST-${{ matrix.tz == 'UTC' && 'UTC' || 'Rome' }}
+          name: ITE-4.0.304-TEST-${{ matrix.tz == 'UTC' && 'UTC' || 'Rome' }}
           path: |
             gestionale4/
             ite-integrated-core-225.js
