@@ -26,7 +26,7 @@ Questa è una griglia di consultazione e selezione delle date/appuntamenti, non 
 
 ## Date, fuso e visualizzazione
 
-La data iniziale, le assegnazioni ai giorni e gli orari visualizzati sono esplicitamente in **Europe/Rome**, indipendentemente dal fuso dell'ambiente che esegue il codice. Il calcolo delle date della griglia usa giorni UTC senza effettuare somme di 24 ore sui confini locali; sono coperti i passaggi all'ora legale/solare e gli appuntamenti memorizzati con offset diversi. L'ordinamento usa gli istanti, non il confronto alfabetico delle stringhe ISO.
+La data iniziale, le assegnazioni ai giorni e gli orari visualizzati sono esplicitamente in **Europe/Rome**, indipendentemente dal fuso dell'ambiente che esegue il codice. Il calcolo delle date della griglia usa giorni UTC senza effettuare somme di 24 ore sui confini locali; sono coperti i passaggi all'ora legale/solare e gli appuntamenti memorizzati con offset diversi. L'ordinamento usa gli istanti, non il confronto alfabetico delle stringhe ISO. Appuntamenti importati senza fuso esplicito vengono segnalati come non visualizzabili, senza indovinare o riscrivere gli orari; le maschere guidate producono già orari con fuso.
 
 I pulsanti sono utilizzabili da tastiera; nella vista mese i nomi accessibili riportano data completa e numero di appuntamenti, e il giorno selezionato è indicato. Nella verifica mobile a 390 px non è presente scorrimento orizzontale. L'ispezione visiva ha portato a eliminare gli zeri ripetuti dalle celle vuote e a usare badge separati per gli appuntamenti.
 

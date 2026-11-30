@@ -22,5 +22,5 @@ test('309 chronological order uses actual instants and model changes never alter
  const state=seed();state.appuntamenti=[{id:'later',interventoId:'i_test',operatore:'TEST',inizio:'2026-11-26T09:00:00Z',fine:'2026-11-26T10:00:00Z'},{id:'earlier',interventoId:'i_test',operatore:'TEST',inizio:'2026-11-26T09:30:00+01:00',fine:'2026-11-26T09:45:00+01:00'}];const raw=JSON.stringify(state),model=api.model(state,'2026-11-26');assert.deepEqual(model.days[0].appointments.map(a=>a.id),['earlier','later']);model.days[0].appointments[0].operatore='Mutation';assert.equal(JSON.stringify(state),raw);
 });
 test('309 invalid normalized dates, modes and directions are rejected',()=>{
- for(const day of ['2026-02-30','bad','2026-2-2'])assert.throws(()=>api.model(seed(),day));assert.throws(()=>api.model(seed(),'2026-11-26','Anno'));assert.throws(()=>api.shift('2026-11-26','Mese',2));
+ for(const day of ['2026-02-30','bad','2026-2-2'])assert.throws(()=>api.model(seed(),day));assert.throws(()=>api.model(seed(),'2026-11-26','Anno'));assert.throws(()=>api.shift('2026-11-26','Mese',2));for(const field of ['inizio','fine']){const state=seed();state.appuntamenti[0][field]='2026-11-26T09:30:00';assert.throws(()=>api.model(state,'2026-11-26'),/fuso|Intervallo/);}assert.throws(()=>api.localDay('2026-11-26T09:00:00'),/fuso/);
 });
