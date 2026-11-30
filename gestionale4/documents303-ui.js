@@ -1,0 +1,23 @@
+(function(){'use strict';
+const root=document.getElementById('ite-documents303'),d=window.ITEDocuments303,shared=window.ITEIntegrated299;if(!root||!d||!shared)return;
+const el=(tag,text)=>{const x=document.createElement(tag);if(text)x.textContent=text;return x;};
+const note=el('p','Solo file fittizi TEST. PDF Di.Co./Di.Ri., JPEG e PNG restano in questo browser. Massimo 1 MiB per file, 2 MiB complessivi. Il backup JSON comprende i file. Nessuna emissione o verifica legale della dichiarazione.');root.append(note);
+const status=el('p');status.id='documents303-status';status.setAttribute('role','status');
+const form=el('form');form.id='documents303-form';const field=(label,node,id)=>{node.id=id;const l=el('label',label+' ');l.htmlFor=id;l.append(node);form.append(l);return node;};
+function options(select,rows){const value=select.value;select.replaceChildren();for(const [id,label] of rows){const o=el('option',label);o.value=id;select.append(o);}if(rows.some(r=>r[0]===value))select.value=value;}
+const archive=field('Collega a',el('select'),'documents303-archive');options(archive,d.targets.map(x=>[x,x]));
+const target=field('Anagrafica o intervento',el('select'),'documents303-target');target.required=true;
+const report=field('Rapporto (facoltativo)',el('select'),'documents303-report');
+const kind=field('Categoria',el('select'),'documents303-kind');options(kind,[['DICO','Di.Co.'],['DIRI','Di.Ri.'],['FOTO','Fotografia'],['ALLEGATO','Allegato']]);
+const file=field('File fittizio',el('input'),'documents303-file');file.type='file';file.accept='.pdf,.jpg,.jpeg,.png';file.required=true;
+const synthetic=field('Confermo che il file contiene solo dati fittizi',el('input'),'documents303-test');synthetic.type='checkbox';synthetic.required=true;
+const submit=el('button','Salva allegato TEST');submit.type='submit';form.append(submit);root.append(form,status);
+const filter=el('select');filter.id='documents303-dossier';const label=el('label','Fascicolo intervento (include documenti degli antenati) ');label.append(filter);root.append(label);const list=el('div');list.id='documents303-list';root.append(list);
+function reports(){const db=shared.get();report.disabled=archive.value!=='interventi';options(report,[['','Nessun rapporto'],...db.rapporti.filter(r=>archive.value==='interventi'&&r.interventoId===target.value).map(r=>[r.id,r.operatore+' — '+r.id])]);}
+function targets(){const db=shared.get();options(target,db.workflow[archive.value].map(x=>[x.id,[x.nome,x.descrizione,x.indirizzo,x.modello,x.id].filter(Boolean).join(' — ')]));reports();}
+function download(item){const url=URL.createObjectURL(new Blob([d.bytes(item)],{type:item.mime})),a=el('a');a.href=url;a.download=item.nome;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function draw(){const db=shared.get();options(filter,[['','Tutti gli allegati'],...db.workflow.interventi.map(i=>[i.id,i.descrizione||i.nome||i.id])]);list.replaceChildren();const rows=filter.value?d.dossier(db,filter.value):(db.allegati303||[]);if(!rows.length)list.append(el('p','Nessun allegato collegato.'));for(const item of rows){const row=el('p',item.tipo+' — '+item.nome+' — '+item.archivio+': '+item.riferimentoId+(item.rapportoId?' — rapporto '+item.rapportoId:'')+' — '+item.bytes+' byte '),get=el('button','Scarica'),remove=el('button','Rimuovi');get.type=remove.type='button';get.onclick=()=>download(item);remove.onclick=()=>{if(!confirm('Rimuovere questo allegato locale? Esportare prima un backup se necessario.'))return;try{const current=shared.get();shared.commit(d.remove(current,current.revision,item.id),current.revision);status.textContent='Allegato rimosso';}catch(e){status.textContent=e.message;}};row.append(get,remove);list.append(row);}}
+archive.onchange=targets;target.onchange=reports;filter.onchange=draw;
+form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{if(!synthetic.checked)throw Error('Confermare dati fittizi');const f=file.files[0];if(!f||f.size>d.MAX_FILE)throw Error('Selezionare un file entro 1 MiB');const before=shared.get(),meta={id:'doc_'+crypto.randomUUID().replace(/-/g,''),nome:f.name,mime:f.type,tipo:kind.value,archivio:archive.value,riferimentoId:target.value,rapportoId:report.disabled?null:report.value};const item=d.prepare(meta,new Uint8Array(await f.arrayBuffer()));shared.commit(d.add(before,before.revision,item),before.revision);file.value='';synthetic.checked=false;status.textContent='Allegato TEST salvato e verificato';}catch(err){status.textContent='Operazione non eseguita: '+err.message;}finally{submit.disabled=false;}};
+window.addEventListener('ite-integrated-change',()=>{targets();draw();});targets();draw();
+})();
