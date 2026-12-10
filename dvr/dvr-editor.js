@@ -57,7 +57,7 @@ async function guidedPut(entries){
   let d=await PDFLib.PDFDocument.load(await master.blob.arrayBuffer()),font=await d.embedFont(PDFLib.StandardFonts.Helvetica),bold=await d.embedFont(PDFLib.StandardFonts.HelveticaBold);
   let jobs=[];
   if(p){let m=ITEMap.roster(await get("people")||[],p[1]);jobs.push(...m.patches);warnings.push(...m.warnings);}
-  if(f){let m=ITEMap.fields(await get("fields")||{},f[1]);jobs.push(...m.patches);}
+  if(f){let m=ITEMap.fields(await get("fields")||{},f[1]);jobs.push(...m.patches);warnings.push(...m.warnings);}
   jobsPages=jobs.map(q=>q.page);for(let q of jobs){try{let fit=ITEMap.fit(q,q.bold?bold:font,rectFor(d.getPage(q.page-1),q),wrapText);patches.push({...q,...fit});}catch(e){warnings.push(e.message);}}
  }
  if(g){
