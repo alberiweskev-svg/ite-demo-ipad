@@ -2,7 +2,7 @@
 window.ITEMap=(()=>{
 const WIDTH=595.3200073242188,HEIGHT=841.9199829101562;
 const masterHash="e6c04c0e690e9f83f119446736350de360efab195517e4a9a303e24057665808";
-const defs={ragione:[207,220],attivita:[221,245],rappresentante:[245,258],contatti:[259,280],sedeLegale:[302,315],piva:[315,328],sedeOperativa:[362,375],asl:[402,415],dl:[436,449],rspp:[449,462],mc:[463,476],rls:[476,489],ps:[490,502],ai:[503,515],ateco:[550,563]};
+const defs={ragione:[206.5,220],attivita:[220,245],rappresentante:[245,258],contatti:[258,280],sedeLegale:[301.5,314.5],piva:[314.5,327.5],sedeOperativa:[361.5,375],asl:[401.5,415.5],dl:[435.5,449.5],rspp:[449.5,462.5],mc:[462.5,475.5],rls:[475.5,489],ps:[489,502.5],ai:[502.5,515.5],ateco:[549.5,562.8]};
 const white=[1,1,1],green=[.86,.92,.86],blue=[.6,.8,1];
 function box(page,id,xy,text,opts={}){let [x0,y0,x1,y1]=xy;return {page,cell:id,origin:"mapped-v11",x:x0/WIDTH,y:y0/HEIGHT,w:(x1-x0)/WIDTH,h:(y1-y0)/HEIGHT,text:String(text??""),size:opts.size||8,mode:"replace",background:opts.background||white,align:opts.align||"center",structured:true,at:new Date().toISOString()};}
 function cell(k,range,value){return box(24,"field-"+k,[204,range[0]+.4,538,range[1]-.4],value,{size:8});}
@@ -13,7 +13,7 @@ for(let page of [29,65]){let max=page===29?5:9;if(b.length>max){warnings.push("P
 if(a.length!==b.length){out.push(cell("organico",[388.8,401.8],b.length+" addetti dichiarati"));out.push(box(65,"roster-count",[55,115,540,146],"Organico attuale dichiarato: "+b.length+" addetti. Inquadramento e computo normativo da verificare. Elenco e storico nel fascicolo.",{align:"left",size:9}));}
 if(JSON.stringify(a.map(x=>[x.name,x.role]))!==JSON.stringify(b.map(x=>[x.name,x.role]))){let lines=b.map(p=>p.name+" - "+p.role);out.push(box(66,"roster-list",[127,538,478,642],lines.join("\n"),{background:green,size:9}));}
 return {patches:out,warnings};}
-function revision(seq,date,reason){let day=date.split("-").reverse().join("/"),n=String(seq).padStart(2,"0");return [box(1,"rev-cover",[79,389,537,408],"BOZZA REV. "+n+" - "+day+" - NON EMESSA",{size:10}),box(3,"rev-num",[95,704,145,750],n,{size:10}),box(3,"rev-date",[167,700,269,740],day+"\nPROPOSTA",{size:8}),box(3,"rev-reason",[284,697,536,750],(reason||"Aggiornamento aziendale")+"\nBOZZA non emessa. Storico completo nel registro copie.",{size:8})];}
+function revision(seq,date,reason){let day=date.split("-").reverse().join("/"),n=String(seq).padStart(2,"0");return [box(1,"rev-cover",[79,390,537,408],"BOZZA REV. "+n+" - "+day+" - NON EMESSA",{size:10}),box(3,"rev-num",[73,703,163,758],n,{size:10}),box(3,"rev-date",[166,703,281,758],day+"\nPROPOSTA",{size:8}),box(3,"rev-reason",[284,703,523,758],(reason||"Aggiornamento aziendale")+"\nBOZZA non emessa. Storico completo nel registro copie.",{size:8})];}
 function merge(old,added){let out=old.slice();for(let p of added){out=out.filter(q=>!(q.origin===p.origin&&q.cell===p.cell));out.push(p);}return out;}
 function fit(p,font,r,wrap){let size=p.size;for(;size>=7;size-=.5){let lines;try{lines=wrap(p.text,font,size,r.w-4);}catch(e){continue;}let height=lines.length*size*1.12+2;if(height<=r.h)return {size,lines};}throw Error("Dato troppo lungo per il campo "+p.cell+" a pagina "+p.page+". Modifica il campo manualmente.");}
 return {masterHash,fields,roster,revision,merge,fit};
