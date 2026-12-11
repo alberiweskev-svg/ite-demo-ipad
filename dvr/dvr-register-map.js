@@ -15,7 +15,7 @@ function build(id,baseline,next,docs){
  const [page,x0,y0,x1,y1]=region;
  if(rows.length){
   let heading={S04:"AUTOMEZZI - VARIAZIONI REGISTRATE",S05:"ATTREZZATURE - VARIAZIONI REGISTRATE",S13:"DPI - VARIAZIONI REGISTRATE",S15:"FORMAZIONE - VARIAZIONI REGISTRATE"}[id];
-  patches.push(box(page,"register-"+id,[x0,y0,x1,y1],heading+"\n"+rows.map(summaryLine).join("\n")+"\nDati dichiarati; verificare coerenza con il testo precedente e con gli allegati.",{size:9}));
+  let text=heading+"\n"+rows.map(summaryLine).join("\n")+"\nDati dichiarati; verificare coerenza con il testo precedente e con gli allegati.";if(text.length>1000&&id!=="S13"&&id!=="S15"||text.length>2200){warnings.push("Pagina "+page+": elenco esteso, consultare il registro completo e raccordare manualmente il PDF.");text=heading+"\n"+rows.length+" voci variate nel registro aziendale. Dettagli non inseriti per limite di spazio: raccordo manuale necessario."; }patches.push(box(page,"register-"+id,[x0,y0,x1,y1],text,{size:9}));
  }
  // Existing course cells are anchored by the immutable three-document seed.
  if(id==="S15"){let bounds=[[166.7,199.5],[200.5,223.5],[224.5,247.5]];for(let i=0;i<Math.min(3,docs.length);i++){
