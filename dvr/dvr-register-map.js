@@ -1,21 +1,30 @@
 "use strict";
 window.ITERegisterMap=(()=>{
 const W=595.3200073242188,H=841.9199829101562;
-const supported=["S04","S05","S13","S15"];
-const regions={S04:[85,57,590,547,750],S05:[85,57,435,547,585],S13:[61,57,455,547,740],S15:[67,57,445,547,740]};
+const supported=["S03","S04","S05","S06","S11","S12","S13","S15","S16","S17"];
+const regions={S03:[33,57,480,547,750],S04:[85,57,590,547,750],S05:[85,57,435,547,585],S06:[106,57,230,547,390],S11:[106,57,400,547,560],S12:[34,57,430,547,750],S13:[61,57,455,547,740],S15:[67,57,445,547,740],S16:[35,57,565,547,750],S17:[106,57,570,547,750]};
+const guarded=["S03","S06","S11","S12","S16","S17"];
+const headings={S03:"LUOGHI DI LAVORO - VARIAZIONI DICHIARATE",S04:"AUTOMEZZI - VARIAZIONI REGISTRATE",S05:"ATTREZZATURE - VARIAZIONI REGISTRATE",S06:"BOMBOLE E AGENTI CHIMICI - RIESAME",S11:"RISCHI FISICI ED ESPOSIZIONI - RIESAME",S12:"IMPIANTI E ANTINCENDIO - VARIAZIONI DICHIARATE",S13:"DPI - VARIAZIONI REGISTRATE",S15:"FORMAZIONE - VARIAZIONI REGISTRATE",S16:"EMERGENZE - VARIAZIONI DICHIARATE",S17:"SCADENZE ED EVENTI - VARIAZIONI DICHIARATE"};
+const linked={S03:[33,36,37,38,39,103],S06:[39,96,97,98,104,106],S11:[40,46,78,79,80,81,82,83,84,99,105,106],S12:[33,34,38,39,75,76,105],S16:[35,75,76,77,105],S17:[3,34,35,106]};
+function notesText(notes){return (notes||[]).map(n=>date(n.date)+" - "+clean(n.text)).join("\n");}
+function notice(id,count){return headings[id]+"\n"+count+" variazioni nel registro. Dettagli non riportati per limite di spazio: raccordo manuale necessario. Non sostituisce le valutazioni esistenti.";}
 function box(page,id,xy,text,opts={}){let [x0,y0,x1,y1]=xy;return {page,cell:id,origin:"register-v13",x:x0/W,y:y0/H,w:(x1-x0)/W,h:(y1-y0)/H,text:String(text??""),size:opts.size||9,mode:"replace",background:[1,1,1],align:opts.align||"left",structured:true,at:new Date().toISOString()};}
 const clean=s=>String(s??"").replace(/\s+/g," ").trim();
 const same=(a,b)=>["name","detail","evidence","date","due","confirmed","status","end"].every(k=>String(a?.[k]??"")===String(b?.[k]??""));
 const date=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s.split("-").reverse().join("/"):"";
 function changedIds(old,next){let om=new Map(old.map(r=>[r.id,r]));return next.filter(r=>!same(r,om.get(r.id))).map(r=>r.id);}
 function summaryLine(r){let a=[clean(r.name),r.status==="Dismesso / cessato"?"CESSATO "+date(r.end):clean(r.status),clean(r.detail)];if(r.date)a.push("Controllo "+date(r.date));if(r.due)a.push("Termine "+date(r.due)+(r.confirmed?" (verificato dall'utente)":" (da confermare)"));if(r.evidence)a.push("Riscontro: "+clean(r.evidence));return a.filter(Boolean).join(" - ");}
-function build(id,baseline,next,docs){
+function build(id,baseline,next,docs,notes=[]){
  const patches=[],warnings=[],region=regions[id],touched=new Set(changedIds(baseline,next)),rows=next.filter(r=>touched.has(r.id));
  if(!region)return {patches,warnings:["Capitolo "+id+": raccordo manuale delle pagine originali necessario."],pages:[]};
  const [page,x0,y0,x1,y1]=region;
- if(rows.length){
-  let heading={S04:"AUTOMEZZI - VARIAZIONI REGISTRATE",S05:"ATTREZZATURE - VARIAZIONI REGISTRATE",S13:"DPI - VARIAZIONI REGISTRATE",S15:"FORMAZIONE - VARIAZIONI REGISTRATE"}[id];
-  let text=heading+"\n"+rows.map(summaryLine).join("\n")+"\nDati dichiarati; verificare coerenza con il testo precedente e con gli allegati.";if(text.length>1000&&id!=="S13"&&id!=="S15"||text.length>2200){warnings.push("Pagina "+page+": elenco esteso, consultare il registro completo e raccordare manualmente il PDF.");text=heading+"\n"+rows.length+" voci variate nel registro aziendale. Dettagli non inseriti per limite di spazio: raccordo manuale necessario."; }patches.push(box(page,"register-"+id,[x0,y0,x1,y1],text,{size:9}));
+ if(rows.length||(guarded.includes(id)&&notes.length)){
+  let heading=headings[id];
+  let text=[heading,notesText(guarded.includes(id)?notes:[]),rows.map(summaryLine).join("\n"),"Dati dichiarati: verificare coerenza con il testo e gli allegati. Non costituisce nuova valutazione tecnica."].filter(Boolean).join("\n");
+  let count=rows.length+(guarded.includes(id)?notes.length:0);
+  if(text.length>Math.floor((y1-y0)/10)*80){warnings.push("Pagina "+page+": elenco esteso, consultare il registro completo e raccordare manualmente il PDF.");text=notice(id,count);}
+  let p=box(page,"register-"+id,[x0,y0,x1,y1],text,{size:9});p.fallbackText=notice(id,count);patches.push(p);
+  if(guarded.includes(id))warnings.push("Capitolo "+id+": variazioni riportate come dichiarazioni, non come esito tecnico. Riesaminare le pagine collegate e gli allegati applicabili.");
  }
  // Existing course cells are anchored by the immutable three-document seed.
  if(id==="S15"){let bounds=[[166.7,199.5],[200.5,223.5],[224.5,247.5]];for(let i=0;i<Math.min(3,docs.length);i++){
@@ -25,7 +34,7 @@ function build(id,baseline,next,docs){
   if(r.due!==old.due)patches.push(box(67,"course-"+i+"-due",[373,y0,455.5,y1],date(r.due),{size:9}));
   if(r.confirmed!==old.confirmed||r.status!==old.status)patches.push(box(67,"course-"+i+"-state",[458,y0,546,y1],r.confirmed?"Data verificata":"Da verificare",{size:8}));
  }}
- return {patches,warnings,pages:[page],touched:[...touched]};
+ return {patches,warnings,pages:[...new Set([page,...(linked[id]||[])])],touched:[...touched]};
 }
-return {supported,regions,build,changedIds,same};
+return {supported,regions,guarded,linked,build,changedIds,same};
 })();
