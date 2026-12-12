@@ -1,6 +1,23 @@
 "use strict";
 window.ITEActions=(()=>{
 const E=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])), $=id=>document.getElementById(id);
+// Coordinates refer to the unchanged 114-page draft, not to the historical originals.
+const rowCoords=[
+ [108,161,231],[108,289.3,347.6],[108,406.1,464.5],[108,523,581.3],[108,639.8,698.2],
+ [109,161,219.4],[109,277.9,336.2],[109,394.7,453.1],[109,511.6,569.9],[109,628.4,686.8],
+ [110,161,219.4],[110,277.9,336.2],[110,394.7,453.1],[110,511.6,581.6],[110,639.8,698.2],
+ [111,161,231],[111,289.3,347.6],[111,406.1,464.5],[111,523,581.3],[111,639.8,709.9],
+ [112,161,219.4],[112,277.9,347.9],[112,406.1,476.1],[112,534.4,592.7],[112,651.2,709.6],
+ [113,161,231],[113,289.3,347.6],[113,406.1,464.5]
+];
+function coords(id){let n=/^R(0[1-9]|1[0-9]|2[0-8])$/.exec(id||"");return n?rowCoords[+n[1]-1]:null;}
+function printDate(s){return validDate(s)?s.split("-").reverse().join("/"):"Da definire";}
+function patches(a){let c=coords(a.id);if(!c)throw Error("Scheda non riconosciuta nel programma di miglioramento.");let [page,y,z]=c;const W=595.3200073242188,H=841.9199829101562;function box(key,t,b,text,fallbackText){return {page,cell:a.id+"-"+key,origin:"action-v17",x:56.5/W,y:t/H,w:490.5/W,h:(b-t)/H,text,fallbackText,size:7.5,mode:"replace",background:[1,1,1],align:"left",structured:true,at:new Date().toISOString()};}
+ let state="Stato: "+a.status+" | Priorità: "+(a.priority||"Da verificare")+" | Resp.: "+a.owner+" | Termine interno: "+printDate(a.due);
+ let compact="Stato: "+a.status+" | Priorità: "+(a.priority||"Da verificare")+" | Termine interno: "+printDate(a.due)+" | Resp.: vedi fascicolo";
+ let end="Esito dichiarato: "+a.status+" | Data riscontro: "+printDate(a.reviewDate);
+ let evidence="Riscontro: "+(val(a.evidence)?"riferimento registrato":"da acquisire")+" | Azione: "+(val(a.action)?"registrata nel fascicolo":"da definire");
+ return [box("state",y+.8,y+12.0,state,compact),box("result",z+.8,z+23.8,end+"\n"+evidence,end+"\n"+evidence)];}
 const states=["Da verificare","Aperta","In lavorazione","In attesa di riscontro","Intervento verificato","Non applicabile motivato"];
 const terminal=s=>["Intervento verificato","Non applicabile motivato"].includes(s);
 const val=s=>String(s??"").trim();
@@ -40,8 +57,8 @@ function mount(slot,api){
  function renderChoice(){$("actFilter").value=filter;$("privateIssueSelect").value=selected;}
  slot.querySelectorAll("[data-action-filter]").forEach(b=>b.onclick=()=>change(b.dataset.actionFilter,""));$("actFilter").onchange=e=>change(e.target.value,"");$("privateIssueSelect").onchange=e=>change(filter,e.target.value);
  if(!a)return;
- let st=states.includes(a.status)?a.status:"Da verificare",detail=$("actDetail");
- detail.innerHTML='<h3>'+E(a.id+" · "+a.title)+'</h3><p>'+E(a.context)+'</p><p><strong>'+E(a.kind)+'</strong> · '+E(a.law)+'</p><p><strong>Cosa fare:</strong> '+E(a.do)+'</p><p><strong>Cosa non fare:</strong> '+E(a.dont)+'</p><p><strong>Riscontro richiesto:</strong> '+E(a.proof)+'</p><p>'+E(a.term_note)+'</p><div class="actions">'+(a.pages||[]).map(n=>'<button class="secondary" data-act-page="'+n+'">Pagina '+n+'</button>').join("")+'</div>'+ (a.questions||[]).map((q,i)=>'<label>'+E(q.label)+'</label><select data-private-q="'+i+'">'+["Da verificare","Sì","No","Non applicabile"].map(v=>'<option '+(q.value===v?"selected":"")+'>'+v+'</option>').join("")+'</select>').join("")+
+ let st=states.includes(a.status)?a.status:a.status==="Aperto"?"Aperta":"Da verificare",detail=$("actDetail");
+ detail.innerHTML='<h3>'+E(a.id+" · "+a.title)+'</h3>'+(a.priority==="Immediata"?'<p class="warning">Priorità immediata: rispettare le prescrizioni di sicurezza. La registrazione di un esito non autorizza la ripresa di attività non verificate.</p>':'')+'<p>'+E(a.context)+'</p><p><strong>'+E(a.kind)+'</strong> · '+E(a.law)+'</p><p><strong>Cosa fare:</strong> '+E(a.do)+'</p><p><strong>Cosa non fare:</strong> '+E(a.dont)+'</p><p><strong>Riscontro richiesto:</strong> '+E(a.proof)+'</p><p>'+E(a.term_note)+'</p><div class="actions">'+[...new Set([...(a.pages||[]),coords(a.id)?.[0]].filter(Boolean))].map(n=>'<button class="secondary" data-act-page="'+n+'">Pagina '+n+'</button>').join("")+'</div>'+ (a.questions||[]).map((q,i)=>'<label>'+E(q.label)+'</label><select data-private-q="'+i+'">'+["Da verificare","Sì","No","Non applicabile"].map(v=>'<option '+(q.value===v?"selected":"")+'>'+v+'</option>').join("")+'</select>').join("")+
  '<label>Responsabile dell’azione</label><input id="actOwner" value="'+E(a.owner)+'"><label>Azione correttiva prevista o svolta</label><textarea id="actAction">'+E(a.action)+'</textarea><label>Termine interno / prossima verifica</label><input id="privateDue" type="date" value="'+E(a.due)+'"><label>Note, esito e motivazione</label><textarea id="privateNotes">'+E(a.notes)+'</textarea><label>Evidenza documentale (riferimento, non diagnosi)</label><textarea id="privateEvidence">'+E(a.evidence)+'</textarea><label>Stato</label><select id="actState">'+states.map(v=>'<option '+(v===st?"selected":"")+'>'+v+'</option>').join("")+'</select><div id="actClosure"><label>Verificatore</label><input id="actReviewer" value="'+E(a.reviewer)+'"><label>Data verifica</label><input id="actDate" type="date" value="'+E(a.reviewDate)+'"><label><input type="checkbox" id="actConfirmed" '+(a.confirmed?"checked":"")+'> Ho verificato il riscontro e le condizioni applicabili; la dichiarazione non sostituisce le verifiche di legge.</label></div><div class="actions"><button id="privateIssueSave">Salva segnalazione</button></div><p id="actFeedback" role="status" aria-live="polite"></p><h3>Storico modifiche</h3>'+((a.history||[]).slice().reverse().map(x=>'<div class="item"><div><strong>'+E(x.date+" · "+x.from+" → "+x.to)+'</strong><p>'+E(x.current?.action||"")+'</p><p class="hint">'+E(x.current?.reviewer||"")+'</p></div></div>').join("")||'<p class="hint">Nessuna variazione registrata.</p>');
  detail.querySelectorAll("input,textarea,select").forEach(n=>{n.addEventListener("input",()=>{dirty=true;});n.addEventListener("change",()=>{dirty=true;});});
  function closure(){ $("actClosure").hidden=!terminal($("actState").value); } $("actState").addEventListener("change",closure);closure();
@@ -50,5 +67,5 @@ function mount(slot,api){
  }
  render();
 }
-return {states,transition,classify,summary,mount};
+return {states,transition,classify,summary,mount,coords,patches};
 })();
