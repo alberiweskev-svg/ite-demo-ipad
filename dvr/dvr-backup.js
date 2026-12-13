@@ -23,7 +23,7 @@ async function validateContent(meta,seq,entries,key,progress=()=>{}){
    let d=await PDFLib.PDFDocument.load(a),expected={original:102,master:114,historic:249}[name];if(d.getPageCount()!==expected)throw Error("Numero pagine non valido: "+name);
   }else if(/^copy-\d+$/.test(name)){
    let ref=copies.find(c=>c.seq===Number(name.slice(5)));if(!ref||!(obj?.blob instanceof Blob)||obj.seq!==ref.seq||obj.pages!==ref.pages)throw Error("Copia non coerente con il registro.");
-   let d=await PDFLib.PDFDocument.load(await obj.blob.arrayBuffer());if(d.getPageCount()!==ref.pages)throw Error("Numero pagine copia non coerente.");
+   let d=await PDFLib.PDFDocument.load(await obj.blob.arrayBuffer());if(d.getPageCount()!==ref.pages)throw Error("Numero pagine copia non coerente.");if((obj.sha256||ref.sha256)&&(!obj.sha256||obj.sha256!==ref.sha256||await ITEVault.digest(new Uint8Array(await obj.blob.arrayBuffer()))!==obj.sha256))throw Error("Impronta della revisione non coerente.");
   }
  }
  return {copies:copies.length,seq,records:map.size,historic:map.has("private:historic")};
