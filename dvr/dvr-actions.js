@@ -65,7 +65,7 @@ function mount(slot,api){
  detail.querySelectorAll("[data-act-page]").forEach(b=>b.onclick=()=>{if(saving)return;if(dirty&&!confirm("Consultare la pagina senza salvare le modifiche?"))return;api.page(+b.dataset.actPage);});
  $("privateIssueSave").onclick=async()=>{if(saving)return;saving=true;$("privateIssueSave").disabled=true;try{let next=transition(a,{status:$("actState").value,owner:$("actOwner").value,action:$("actAction").value,due:$("privateDue").value,notes:$("privateNotes").value,evidence:$("privateEvidence").value,reviewer:$("actReviewer").value,reviewDate:$("actDate").value,confirmed:$("actConfirmed").checked,answers:[...detail.querySelectorAll("[data-private-q]")].map(x=>x.value)},api.today());if(next===a){$("actFeedback").textContent="Nessuna variazione.";return;}let all=items.map(x=>x.id===a.id?next:x);await api.save(all,a,next);items=all;dirty=false;filter="Tutte";render();$("actFeedback").textContent="Segnalazione salvata nello storico. Verificare anche le pagine del DVR interessate.";api.message("Segnalazione salvata.");}catch(e){let n=$("actFeedback");if(n){n.textContent=e.message;n.className="danger";}}finally{saving=false;let b=$("privateIssueSave");if(b)b.disabled=false;}};
  }
- render();
+ render();return {canLeave:()=>!saving&&(!dirty||confirm("Abbandonare le modifiche non salvate della segnalazione?"))};
 }
 return {states,transition,classify,summary,mount,coords,patches};
 })();
