@@ -7,6 +7,28 @@ const text=x=>typeof x==='string'&&x.trim().length>0;
 const date=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/.test(x)&&Number.isFinite(Date.parse(x));
 const cents=x=>{const n=Math.round((x+Number.EPSILON)*100);ensure(Number.isSafeInteger(n)&&n>=0,'Importo fuori limite');return n;};
 function blank(){return {...o.init(w.empty()),workspace:'4.0.298',documenti:[]};}
+
+function validateTechnical(db){
+ const unique=(arr,key,label)=>{const seen=new Set();for(const x of arr){const v=x[key];if(!v)continue;const k=v.trim().toUpperCase();ensure(!seen.has(k),label+' duplicato');seen.add(k);}};
+ const optional=(x,label)=>ensure(x===undefined||typeof x==='string',label+' non valido');
+ for(const s of db.workflow.sedi){
+  for(const k of ['comuneCatastale','foglio','particella','subalterno'])optional(s[k],k);
+  for(const k of ['foglio','particella','subalterno'])if(s[k])ensure(/^\d+$/.test(s[k]),k+' deve contenere cifre');
+  if(s.foglio||s.particella||s.subalterno)ensure(text(s.comuneCatastale)&&text(s.foglio)&&text(s.particella),'Dati catastali incompleti');
+ }
+ for(const i of db.workflow.impianti){
+  for(const [k,re] of [['pod',/^IT\d{3}E\d{8,9}$/],['pdr',/^\d{14}$/]]){
+   optional(i[k],k);if(!i[k])continue;
+   const values=i[k].split(/[;,\s]+/).filter(Boolean).map(v=>v.toUpperCase());
+   ensure(values.length>0&&values.every(v=>re.test(v)),k.toUpperCase()+' non valido');
+   ensure(new Set(values).size===values.length,k.toUpperCase()+' duplicato');
+  }
+  optional(i.targa,'Targa impianto');
+ }
+ for(const a of db.workflow.apparecchiature)for(const k of ['marca','modello','matricola'])optional(a[k],k);
+ for(const i of db.workflow.impianti)unique(db.workflow.apparecchiature.filter(a=>a.impiantoId===i.id&&a.marca&&a.modello&&a.matricola).map(a=>({key:[a.marca,a.modello,a.matricola].map(v=>v.trim().toUpperCase()).join('|')})),'key','Apparecchiatura');
+}
+
 function validate(db){
  o.validate(db);ensure(db.workspace==='4.0.298'&&Array.isArray(db.documenti),'Archivio workspace 4.0.298 richiesto');
  for(const t of ['clienti','sedi','impianti','apparecchiature','interventi'])for(const x of db.workflow[t])ensure(text(x.nome),'Nome obbligatorio: '+t);
@@ -18,6 +40,7 @@ function validate(db){
  for(const f of db.workflow.fatture){ensure(db.workflow.preventivi.some(p=>p.id===f.preventivoId),'Documento senza preventivo');const m=db.movimenti.filter(m=>m.fatturaId===f.id);ensure(m.length===1&&m[0].tipo===f.tipo,'Movimento documento incoerente');if(f.tipo==='TD04'){const original=db.workflow.fatture.find(x=>x.id===f.documentoRiferimento);ensure(original&&original.tipo==='vendita'&&original.preventivoId===f.preventivoId,'TD04 non collegata alla stessa commessa');const issued=db.workflow.fatture.filter(x=>x.tipo==='TD04'&&x.documentoRiferimento===original.id).reduce((n,x)=>n+db.movimenti.find(m=>m.fatturaId===x.id).centesimi,0);ensure(issued<=db.movimenti.find(m=>m.fatturaId===original.id).centesimi,'TD04 oltre importo vendita');}}
  const ids=new Set();for(const d of db.documenti){ensure(typeof d.id==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(d.id)&&!ids.has(d.id),'ID documento duplicato o non valido');ids.add(d.id);ensure(db.workflow.interventi.some(i=>i.id===d.interventoId),'Intervento documento mancante');ensure(['DICO','DIRI','POS','CAD','GAS','ALLEGATO'].includes(d.tipo)&&text(d.nome)&&/\.pdf$/i.test(d.nome),'Metadati PDF non validi');}
  for(const m of db.movimenti)ensure(db.workflow.fatture.some(f=>f.id===m.fatturaId&&f.tipo===m.tipo),'Movimento senza documento coerente');
+ validateTechnical(db);
  return true;
 }
 function mutate(db,revision,action,fn){validate(db);ensure(db.revision===revision,'Conflitto revisione: ricaricare');const n=copy(db);fn(n);n.revision++;n.audit.push({revision:n.revision,azione:action});validate(n);return n;}
