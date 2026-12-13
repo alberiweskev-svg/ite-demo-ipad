@@ -1,0 +1,14 @@
+"use strict";
+window.ITERevision=(()=>{
+const privateRecord=k=>k==="vault-meta"||typeof k==="string"&&k.startsWith("private:");
+function snapshot(entries){return entries.filter(([k])=>privateRecord(k)).slice().sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);}
+function sameRecords(a,b){let x=snapshot(a),y=snapshot(b);return x.length===y.length&&x.every(([k,v],i)=>k===y[i][0]&&JSON.stringify(v)===JSON.stringify(y[i][1]));}
+function plan(work,copies,base){if(!Number.isSafeInteger(work?.seq)||work.seq<0||!Number.isSafeInteger(base)||base<0||base>999||!Array.isArray(copies))throw Error("Registro revisioni non valido.");let seen=new Set();for(let c of copies){if(!Number.isSafeInteger(c.seq)||c.seq<1||c.seq>work.seq||seen.has(c.seq))throw Error("Progressivo storico incoerente.");seen.add(c.seq);}let seq=Math.max(work.seq,base)+1;if(seq>999)throw Error("Progressivo oltre 999: verificare il registro.");return seq;}
+function geometry(doc){return doc.getPages().map(p=>{let b=p.getCropBox(),m=p.getMediaBox();return [m.x,m.y,m.width,m.height,b.x,b.y,b.width,b.height,p.getRotation().angle];});}
+function sameGeometry(a,b){return a.length===b.length&&a.every((p,i)=>p.length===b[i].length&&p.every((v,j)=>Math.abs(v-b[i][j])<.001));}
+function preflight(patches,count,stamps=[]){if(!Array.isArray(patches))throw Error("Modifiche non valide.");for(let p of [...patches,...stamps]){if(!Number.isInteger(p.page)||p.page<1||p.page>count||![p.x,p.y,p.w,p.h,p.size].every(Number.isFinite)||p.x<0||p.y<0||p.w<=0||p.h<=0||p.x+p.w>1.000001||p.y+p.h>1.000001||p.size<=0||!["replace","note"].includes(p.mode)||typeof p.text!=="string")throw Error("Riquadro non valido a pagina "+p.page+".");}
+ for(let i=0;i<patches.length;i++){let p=patches[i];for(let q of patches.slice(i+1)){if(ITEManual.overlaps(p,q)&&(!p.structured||!q.structured))throw Error("Modifiche sovrapposte a pagina "+p.page+".");}if(stamps.some(q=>ITEManual.overlaps(p,q)))throw Error("Una modifica occupa il registro revisioni a pagina "+p.page+".");}}
+async function verify(blob,master,expected){let b=new Uint8Array(await blob.arrayBuffer()),a=new Uint8Array(await master.blob.arrayBuffer());if(master.sha256&&await ITEVault.digest(a)!==master.sha256)throw Error("Impronta del PDF di lavoro non valida.");let d=await PDFLib.PDFDocument.load(b),o=await PDFLib.PDFDocument.load(a);if(d.getPageCount()!==expected||o.getPageCount()!==expected||!sameGeometry(geometry(o),geometry(d)))throw Error("Numero, formato o rotazione delle pagine non corrispondenti al modello.");return {sha256:await ITEVault.digest(b),pages:expected};}
+function snapshotData(records){let data={};for(let k of ["fields","people","sections","issues","docs","registers","registerBaseline","registerNotes","guided"])data[k]=records[k];data.patches=records.work.patches;return data;}
+return {snapshot,sameRecords,plan,geometry,sameGeometry,preflight,verify,snapshotData};
+})();
