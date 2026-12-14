@@ -189,18 +189,18 @@ async function guidedPut(entries,chapter){
  let g=entries.find(x=>x[0]==="guided")?.[1],warnings=[],patches=[],jobsPages=[],regIds=[],dropCells=new Set(),reviewPages=[];
  let prior=await get("registers")||ITERegisters.seed(await get("sections")||[],await get("docs")||[]),baseline=await get("registerBaseline");
  let oldPeople=ITEGuide.normalizePeople(await get("people")||[]),currentPeople=p?ITEGuide.normalizePeople(p[1]):oldPeople;
- let personChanges=p?new Set(currentPeople.filter(x=>{let old=oldPeople.find(y=>y.id===x.id);return !old||old.name!==x.name||old.active!==x.active;}).map(x=>x.id)):new Set();
+ let personChanges=p?new Set(currentPeople.filter(x=>{let old=oldPeople.find(y=>y.id===x.id);return !old||["name","active","role","type","start","end","hours"].some(k=>old[k]!==x[k]);}).map(x=>x.id)):new Set();
  if(reg||noteEntry||personChanges.size){if(!baseline){baseline=ITERegisters.seed(await get("sections")||[],await get("docs")||[]);entries.push(["registerBaseline",baseline]);}
  if(reg)regIds=Object.keys(reg[1]).filter(k=>JSON.stringify(prior[k]||[])!==JSON.stringify(reg[1][k]||[]));
  if(noteEntry){let prev=await get("registerNotes")||{};regIds=[...new Set([...regIds,...Object.keys(noteEntry[1]).filter(k=>JSON.stringify(prev[k]||[])!==JSON.stringify(noteEntry[1][k]||[]))])];}
- if(personChanges.size){let current=reg?reg[1]:prior;regIds=[...new Set([...regIds,...ITERegisters.personalChapters.filter(id=>(current[id]||[]).some(row=>personChanges.has(ITERegisters.personOf(row,currentPeople)?.id)||personChanges.has(ITERegisters.personOf(row,oldPeople)?.id)))])];}}
+ if(personChanges.size){let current=reg?reg[1]:prior;regIds=[...new Set([...regIds,"S14","S15",...ITERegisters.personalChapters.filter(id=>(current[id]||[]).some(row=>personChanges.has(ITERegisters.personOf(row,currentPeople)?.id)||personChanges.has(ITERegisters.personOf(row,oldPeople)?.id)))])];}}
  if(master?.sha256!==ITEMap.masterHash){warnings.push("Modello PDF non riconosciuto: raccordare i campi manualmente.");}
  else{
   let d=await PDFLib.PDFDocument.load(await master.blob.arrayBuffer()),font=await d.embedFont(PDFLib.StandardFonts.Helvetica),bold=await d.embedFont(PDFLib.StandardFonts.HelveticaBold);
   let jobs=[];
   if(p){let m=ITEMap.roster(await get("people")||[],p[1]);jobs.push(...m.patches);warnings.push(...m.warnings);}
   if(f){let m=ITEMap.fields(await get("fields")||{},f[1]);jobs.push(...m.patches);warnings.push(...m.warnings);}
-  if(regIds.length){let docs=await get("docs")||[],current=reg?reg[1]:prior,notes=noteEntry?noteEntry[1]:await get("registerNotes")||{};for(let id of regIds){let m=ITERegisterMap.build(id,baseline[id]||[],current[id]||[],docs,notes[id]||[],currentPeople);jobs.push(...m.patches);warnings.push(...m.warnings);reviewPages.push(...m.pages);dropCells.add("register-"+id);if(id==="S15")for(let i=0;i<3;i++)for(let k of ["date","due","state"])dropCells.add("course-"+i+"-"+k);}}
+  if(regIds.length){let docs=await get("docs")||[],current=reg?reg[1]:prior,notes=noteEntry?noteEntry[1]:await get("registerNotes")||{};for(let id of regIds){let m=ITERegisterMap.build(id,baseline[id]||[],current[id]||[],docs,notes[id]||[],currentPeople,personChanges.size>0||!!g?.pending?.some(x=>x.id==="PERS"));jobs.push(...m.patches);warnings.push(...m.warnings);reviewPages.push(...m.pages);dropCells.add("register-"+id);if(id==="S15")for(let i=0;i<3;i++)for(let k of ["date","due","state"])dropCells.add("course-"+i+"-"+k);}}
   jobsPages=[...new Set([...jobs.map(q=>q.page),...reviewPages])];for(let q of jobs){try{let fit=ITEMap.fit(q,q.bold?bold:font,rectFor(d.getPage(q.page-1),q),wrapText);patches.push({...q,...fit});}catch(e){warnings.push(e.message);if(q.fallbackText){try{let f={...q,text:q.fallbackText};patches.push({...f,...ITEMap.fit(f,font,rectFor(d.getPage(f.page-1),f),wrapText)});}catch(err){warnings.push("Impossibile inserire avviso a pagina "+q.page+": intervenire manualmente.");dropCells.delete(q.cell);}}else dropCells.delete(q.cell);}}
  }
  if(g){
