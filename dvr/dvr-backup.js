@@ -21,6 +21,7 @@ async function validateContent(meta,seq,entries,key,progress=()=>{}){
   if(["original","master","historic"].includes(name)){
    if(!(obj?.blob instanceof Blob)||typeof obj.sha256!=="string")throw Error("Documento mancante: "+name);
    let a=new Uint8Array(await obj.blob.arrayBuffer());if(await ITEVault.digest(a)!==obj.sha256)throw Error("Integrità non verificata: "+name);
+   if(name==="historic"&&obj.sha256!=="e44eb9a7b15668891126ae7d1bd5a037c904ad01a7ef3e3a185f745a84ec2b7f")throw Error("Il backup non contiene l’originale storico verificato.");
    let d=await PDFLib.PDFDocument.load(a),expected={original:102,master:114,historic:249}[name];if(d.getPageCount()!==expected)throw Error("Numero pagine non valido: "+name);
   }else if(/^copy-\d+$/.test(name)){
    let ref=copies.find(c=>c.seq===Number(name.slice(5)));if(!ref||!(obj?.blob instanceof Blob)||obj.seq!==ref.seq||obj.pages!==ref.pages)throw Error("Copia non coerente con il registro.");
