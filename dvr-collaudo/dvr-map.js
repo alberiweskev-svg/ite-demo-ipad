@@ -53,6 +53,16 @@ function roster(before,after){
   p.fallbackText="Organico dichiarato: "+b.length+" addetti. Elenco completo nel fascicolo. Raccordo manuale necessario.";
   out.push(p);
  }
+ if(JSON.stringify(before)!==JSON.stringify(after)){
+  const fmt=d=>d?d.split("-").reverse().join("/"):"Da accertare";
+  const line=p=>p.name+" - "+p.role+" | Dal "+fmt(p.start)+" | "+(p.active?"In corso":"Al "+fmt(p.end))+(p.datesPending?" (date da accertare)":"")+(p.hours!==""&&p.hours!=null?" | "+p.hours+" h/settimana":"");
+  const history=after.filter(p=>p.active===false);
+  let t=["ORGANICO ATTUALE - "+b.length+" addetti dichiarati",...b.map(line),"","STORICO NON PIU IN ORGANICO - "+history.length,...history.map(line),"","Corsi, DPI, adempimenti sanitari e fonti: consultare i fascicoli individuali. Le voci storiche sotto riportate non attestano la formazione attuale."].join("\n");
+  let p=box(107,"roster-history",[52,137,550,492],t,{align:"left",size:9});
+  p.fallbackText="ORGANICO ATTUALE: "+b.length+" addetti. STORICO: "+history.length+" ex addetti. Elenco nominativo completo, periodi e documenti nel registro digitale. Raccordo manuale dell’allegato necessario.";
+  p.requiredFit=true;out.push(p);
+  warnings.push("Riesaminare i riferimenti nominativi nelle pagine 27, 33, 35, 62 e negli allegati 103-106, 108-113; le nomine 68-70 non sono aggiornate automaticamente e richiedono riscontri. Le pagine 68-69 dello storico 2023 restano immutate.");
+ }
  return {patches:out,warnings};
 }
 function revision(seq,date,reason){let day=date.split("-").reverse().join("/"),n=String(seq).padStart(2,"0");return [box(1,"rev-cover",[79,390,537,408],"BOZZA REV. "+n+" - "+day+" - NON EMESSA",{size:10}),box(3,"rev-num",[73,703,163,758],n,{size:10}),box(3,"rev-date",[166,703,281,758],day+"\nPROPOSTA",{size:8}),box(3,"rev-reason",[284,703,523,758],(reason||"Aggiornamento aziendale")+"\nBOZZA non emessa. Storico completo nel registro copie.",{size:8})];}
