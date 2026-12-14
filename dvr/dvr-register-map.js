@@ -1,11 +1,11 @@
 "use strict";
 window.ITERegisterMap=(()=>{
 const W=595.3200073242188,H=841.9199829101562;
-const supported=["S03","S04","S05","S06","S11","S12","S13","S15","S16","S17"];
-const regions={S03:[33,57,480,547,750],S04:[85,57,590,547,750],S05:[85,57,435,547,585],S06:[106,57,230,547,390],S11:[106,57,400,547,560],S12:[34,57,430,547,750],S13:[61,57,455,547,740],S15:[67,57,445,547,740],S16:[35,57,565,547,750],S17:[106,57,570,547,750]};
-const guarded=["S03","S06","S11","S12","S16","S17"];
-const headings={S03:"LUOGHI DI LAVORO - VARIAZIONI DICHIARATE",S04:"AUTOMEZZI - VARIAZIONI REGISTRATE",S05:"ATTREZZATURE - VARIAZIONI REGISTRATE",S06:"BOMBOLE E AGENTI CHIMICI - RIESAME",S11:"RISCHI FISICI ED ESPOSIZIONI - RIESAME",S12:"IMPIANTI E ANTINCENDIO - VARIAZIONI DICHIARATE",S13:"DPI - VARIAZIONI REGISTRATE",S15:"FORMAZIONE - VARIAZIONI REGISTRATE",S16:"EMERGENZE - VARIAZIONI DICHIARATE",S17:"SCADENZE ED EVENTI - VARIAZIONI DICHIARATE"};
-const linked={S03:[33,36,37,38,39,103],S06:[39,96,97,98,104,106],S11:[40,46,78,79,80,81,82,83,84,99,105,106],S12:[33,34,38,39,75,76,105],S16:[35,75,76,77,105],S17:[3,34,35,106]};
+const supported=["S03","S04","S05","S06","S07","S08","S09","S10","S11","S12","S13","S14","S15","S16","S17"];
+const regions={S03:[33,57,480,547,750],S04:[85,57,590,547,750],S05:[85,57,435,547,585],S06:[106,57,230,547,390],S11:[106,57,400,547,560],S12:[34,57,430,547,750],S13:[61,57,455,547,740],S15:[67,57,445,547,740],S16:[35,57,565,547,750],S17:[106,57,570,547,750],S07:[32,57,380,547,750],S08:[62,57,455,547,595],S09:[27,57,520,547,632],S10:[27,57,642,547,754],S14:[62,57,605,547,750]};
+const guarded=supported.slice();
+const headings={S03:"LUOGHI DI LAVORO - VARIAZIONI DICHIARATE",S04:"AUTOMEZZI - VARIAZIONI REGISTRATE",S05:"ATTREZZATURE - VARIAZIONI REGISTRATE",S06:"BOMBOLE E AGENTI CHIMICI - RIESAME",S11:"RISCHI FISICI ED ESPOSIZIONI - RIESAME",S12:"IMPIANTI E ANTINCENDIO - VARIAZIONI DICHIARATE",S13:"DPI - VARIAZIONI REGISTRATE",S15:"FORMAZIONE - VARIAZIONI REGISTRATE",S16:"EMERGENZE - VARIAZIONI DICHIARATE",S17:"SCADENZE ED EVENTI - VARIAZIONI DICHIARATE",S07:"CANTIERI E INTERFERENZE - RIESAME",S08:"LAVORI IN QUOTA ED ELETTRICI - RIESAME",S09:"GAS E CLIMATIZZAZIONE - RIESAME",S10:"FOTOVOLTAICO E IDRAULICA - RIESAME",S14:"SORVEGLIANZA SANITARIA - RIESAME"};
+const linked={S03:[33,36,37,38,39,103],S06:[39,96,97,98,104,106],S11:[40,46,78,79,80,81,82,83,84,99,105,106],S12:[33,34,38,39,75,76,105],S16:[35,75,76,77,105],S17:[3,34,35,106],S04:[35,85,103],S05:[34,85,103],S07:[32,46,63,104],S08:[31,46,62,87,91,93,104],S09:[27,46,104],S10:[27,31,46,104],S13:[61,62,105],S14:[62,67,99,105],S15:[62,67,105]};
 function notesText(notes){return (notes||[]).map(n=>date(n.date)+" - "+clean(n.text)).join("\n");}
 function notice(id,count){return headings[id]+"\n"+count+" variazioni nel registro. Dettagli non riportati per limite di spazio: raccordo manuale necessario. Non sostituisce le valutazioni esistenti.";}
 function box(page,id,xy,text,opts={}){let [x0,y0,x1,y1]=xy;return {page,cell:id,origin:"register-v13",x:x0/W,y:y0/H,w:(x1-x0)/W,h:(y1-y0)/H,text:String(text??""),size:opts.size||9,mode:"replace",background:[1,1,1],align:opts.align||"left",structured:true,at:new Date().toISOString()};}
@@ -22,8 +22,9 @@ function build(id,baseline,next,docs,notes=[]){
   let heading=headings[id];
   let text=[heading,notesText(guarded.includes(id)?notes:[]),rows.map(summaryLine).join("\n"),"Dati dichiarati: verificare coerenza con il testo e gli allegati. Non costituisce nuova valutazione tecnica."].filter(Boolean).join("\n");
   let count=rows.length+(guarded.includes(id)?notes.length:0);
+  if(id==="S14")text=heading+"\nVariazioni registrate nel fascicolo riservato. Verificare protocollo, mansioni, adempimenti e scadenze con il medico competente. Nessun dettaglio individuale riportato in questa sezione. Non costituisce giudizio di idoneità.";
   if(text.length>Math.floor((y1-y0)/10)*80){warnings.push("Pagina "+page+": elenco esteso, consultare il registro completo e raccordare manualmente il PDF.");text=notice(id,count);}
-  let p=box(page,"register-"+id,[x0,y0,x1,y1],text,{size:9});p.fallbackText=notice(id,count);patches.push(p);
+  let p=box(page,"register-"+id,[x0,y0,x1,y1],text,{size:9});p.fallbackText=id==="S14"?heading+"\nRiesame da completare con il medico competente. Consultare il fascicolo riservato.":notice(id,count);patches.push(p);
   if(guarded.includes(id))warnings.push("Capitolo "+id+": variazioni riportate come dichiarazioni, non come esito tecnico. Riesaminare le pagine collegate e gli allegati applicabili.");
  }
  // Existing course cells are anchored by the immutable three-document seed.
