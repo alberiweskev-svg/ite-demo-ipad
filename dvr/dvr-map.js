@@ -26,7 +26,9 @@ function roster(before,after){
    for(let j=0;j<3;j++){
     if(x[j]===y[j])continue;
     let r=page===65?[xs[j]+1,ys[i]+1,xs[j+1]-1,ys[i+1]-1]:[[57,192,447][j]+1,177+24*i+1,[192,447,547][j]-1,177+24*(i+1)-1];
-    out.push(box(page,"roster-"+page+"-"+i+"-"+j,r,y[j],{align:"left",size:9}));
+    let patch=box(page,"roster-"+page+"-"+i+"-"+j,r,y[j],{align:"left",size:9});
+    if(y[j])patch.fallbackText="Vedi fascicolo";
+    out.push(patch);
    }
   }
  }
