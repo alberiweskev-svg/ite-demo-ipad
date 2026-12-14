@@ -9,9 +9,9 @@ const checks=[];
 function report(name,state,detail){const li=document.createElement("li");li.textContent=state+" – "+name+(detail?" · "+detail:"");li.className=state==="OK"?"ok":state==="KO"?"ko":"nt";$("results").appendChild(li);checks.push({name,state,detail});}
 async function test(name,fn){try{const value=await fn();report(name,"OK",typeof value==="string"?value:"");return true;}catch(e){report(name,"KO",e?.message||String(e));return false;}}
 function skipped(name){report(name,"NON TESTATO","Prerequisito non superato");}
-let running=false;
+let running=false,reader=null;
 async function run(){
- if(running)return;running=true;$("run").disabled=true;$("copy").disabled=true;$("results").textContent="";checks.length=0;$("summary").textContent="Verifiche in corso…";
+ if(running)return;if(reader){reader.dispose();reader=null;}$("preview").hidden=true;running=true;$("run").disabled=true;$("copy").disabled=true;$("results").textContent="";checks.length=0;$("summary").textContent="Verifiche in corso…";
  let key=null,salt=null,cipher=null,db=null,dbName="",pdfBytes=null;
  try{
  const cryptoOK=await test("Contesto sicuro e Web Crypto",async()=>{assert(window.isSecureContext&&window.crypto?.subtle,"Aprire il sito HTTPS in un browser compatibile");salt=crypto.getRandomValues(new Uint8Array(16));key=await ITEVault.derive("solo-collaudo-password-2026",salt);cipher=await ITEVault.seal("probe",{test:"Dati fittizi"},key);assert((await ITEVault.unseal("probe",cipher,key)).test==="Dati fittizi","Decifratura non corretta");return "PBKDF2 e AES-GCM";});
@@ -26,7 +26,7 @@ async function run(){
  }else{skipped("Modifica concorrente bloccata");skipped("Originale non sovrascrivibile e rollback");}
  const pdfOK=await test("PDF-Lib: generazione e riapertura 114 pagine",async()=>{const p=await PDFLib.PDFDocument.create();const f=await p.embedFont(PDFLib.StandardFonts.Helvetica);for(let n=1;n<=114;n++){const q=p.addPage([595.32,841.92]);q.drawText("TEST DVR - PAGINA "+n,{x:40,y:760,font:f,size:12});}pdfBytes=await p.save();const q=await PDFLib.PDFDocument.load(pdfBytes);assert(q.getPageCount()===114,"Conteggio errato");return pdfBytes.byteLength+" byte";});
  if(pdfOK){
- await test("PDF.js: anteprima effettiva su canvas",async()=>{const lib=await import("./vendor/pdf.min.mjs");lib.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker.min.mjs",location.href).href;let doc;try{doc=await lib.getDocument({data:pdfBytes.slice(),isEvalSupported:false,useSystemFonts:true}).promise;assert(doc.numPages===114,"Conteggio anteprima errato");const page=await doc.getPage(1),vp=page.getViewport({scale:0.65}),canvas=$("preview");canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);await page.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;canvas.hidden=false;return "Pagina 1 di 114";}finally{if(doc)await doc.destroy();}});
+ await test("PDF.js: anteprima effettiva su canvas",async()=>{const lib=await import("./vendor/pdf.min.mjs");lib.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker.min.mjs",location.href).href;$("preview").hidden=false;reader=ITEPdfViewer.mount($("preview"),{pdfjs:Promise.resolve(lib),choices:[{id:"test",label:"PDF di prova completo (114 pagine)",load:async()=>({blob:new Blob([pdfBytes],{type:"application/pdf"}),name:"TEST_DVR_114_PAGINE.pdf"})}],initialId:"test"});assert(await reader.ready&&reader.state().count===114,"Anteprima non riuscita");assert(await reader.navigate(2)&&reader.state().page===2,"Avanti non riuscito");assert(await reader.navigate(114)&&reader.state().page===114,"Vai a pagina non riuscito");assert(await reader.navigate(1)&&reader.state().page===1,"Ritorno a pagina 1 non riuscito");return "Navigazione verificata: 1 → 2 → 114 → 1";});
  }else skipped("PDF.js: anteprima effettiva su canvas");
  }finally{
  if(db)db.close();
@@ -35,5 +35,5 @@ async function run(){
  }
 }
 $("run").addEventListener("click",()=>run().catch(e=>{$("summary").textContent=e.message;running=false;$("run").disabled=false;}));
-$("copy").addEventListener("click",async()=>{const text="I.T.E. DVR – Diagnostica 23R\n"+checks.map(x=>x.state+" | "+x.name+(x.detail?" | "+x.detail:"")).join("\n");try{await navigator.clipboard.writeText(text);$("copyStatus").textContent="Risultati copiati.";}catch(e){$("report").value=text;$("report").hidden=false;$("report").select();$("copyStatus").textContent="Copia manualmente il testo selezionato.";}}); 
+$("copy").addEventListener("click",async()=>{const text="I.T.E. DVR – Diagnostica 23S\n"+checks.map(x=>x.state+" | "+x.name+(x.detail?" | "+x.detail:"")).join("\n");try{await navigator.clipboard.writeText(text);$("copyStatus").textContent="Risultati copiati.";}catch(e){$("report").value=text;$("report").hidden=false;$("report").select();$("copyStatus").textContent="Copia manualmente il testo selezionato.";}}); 
 })();
