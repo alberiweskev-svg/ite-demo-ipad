@@ -33,6 +33,8 @@ function validateIndex(work,copies,seq,keys){
  }
  for(let k of available)if(/^private:copy-\d+$/.test(k)&&!seen.has(Number(k.slice(13))))throw Error("Copia priva di riferimento nel registro.");
  if(copies.length?Math.max(...seen)!==seq:seq!==work.base)throw Error("Ultima revisione mancante o progressivo incoerente.");
+ if(seen.size!==seq-work.base)throw Error("Registro revisioni incompleto: manca una copia intermedia.");
+ for(let n=work.base+1;n<=seq;n++)if(!seen.has(n))throw Error("Revisione "+n+" mancante.");
  return true;
 }
 return {snapshot,sameRecords,plan,geometry,sameGeometry,preflight,verify,snapshotData,changeSummary,validateIndex};
