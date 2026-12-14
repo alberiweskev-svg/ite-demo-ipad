@@ -26,25 +26,28 @@ const initial=()=>({run:null,history:[],lastMonth:"",pending:[]});
 function normalizePeople(p){return (p||[]).map((x,i)=>({...x,id:x.id||"P"+(i+1),active:x.active!==false,start:x.start||"",end:x.end||"",type:x.type||(/Somministrato/i.test(x.role)?"Somministrato":/familiare/i.test(x.role)?"Collaboratore familiare":/Titolare/i.test(x.role)?"Titolare":/Dipendente/i.test(x.role)?"Dipendente":"Da verificare")}));}
 const clone=x=>JSON.parse(JSON.stringify(x));
 const fieldDefs={S01:[["ragione","Ragione sociale"],["attivita","Attività aziendale"],["rappresentante","Rappresentante legale"],["contatti","Telefono / e-mail"],["sedeLegale","Sede legale"],["sedeOperativa","Sede operativa"],["piva","Partita IVA"],["asl","ASL competente"],["ateco","Codici ATECO"]],S02:[["dl","Datore di lavoro"],["rspp","RSPP"],["mc","Medico competente"],["rls","RLS / RLST"],["ps","Addetti primo soccorso"],["ai","Addetti antincendio"],["preposto","Preposto / verifica applicabilità"]]};
+function monthlyStatus(g,now){let month=now.slice(0,7),run=g?.run,history=g?.history||[],last=history.filter(x=>x.mode==="mensile").at(-1),pending=(g?.pending||[]).filter(x=>x.status!=="Verifica grafica eseguita").length;let label=run&&!run.finished?"Verifica in corso: riprendi":g?.lastMonth!==month?"Verifica mensile da eseguire":last?.verify>0?"Verifica registrata: dati da accertare":"Verifica mensile registrata";return {label,pending,month};}
 function blankRun(mode,now){return {id:now+"-"+Date.now(),mode,date:now,step:0,answers:{},finished:false,createdAt:new Date().toISOString()};}
 function validatePerson(p,now){if(!p.name.trim()||!p.role.trim()||!p.type)throw Error("Inserire nome, mansione e inquadramento.");if(!Number.isFinite(+p.hours)||+p.hours<0||+p.hours>168)throw Error("Orario settimanale non valido.");if(p.start&&p.start>now)throw Error("Data ingresso futura.");if(!p.active&&(!p.end||p.end>now||(p.start&&p.end<p.start)))throw Error("Indicare data cessazione valida.");if(p.active&&p.end)throw Error("Un addetto attivo non può avere una data di cessazione.");}
 function nextState(old,id,answer,notes,date,pages){let n=clone(old);n.run.answers[id]={answer,notes,date,pages};if(answer==="changed"||answer==="verify"){let found=n.pending.find(x=>x.id===id);let value={id,notes,date,pages:[...new Set(pages)],status:"Da raccordare al PDF",checkedPages:[],autoPages:[],warnings:[]};if(found){value.pages=[...new Set([...(found.pages||[]),...value.pages])];value.autoPages=[...(found.autoPages||[])];value.warnings=[...(found.warnings||[])];Object.assign(found,value);}else n.pending.push(value);}return n;}
 async function mount(slot,api){let g=await api.get("guided")||initial(),sections=await api.get("sections")||[],people=normalizePeople(await api.get("people")),docs=await api.get("docs")||[],fields=await api.get("fields")||{},registers=await api.get("registers")||ITERegisters.seed(sections,docs),regDraft=[],regEditing=false,fieldDraft={},selectedPerson=null,formPeople=clone(people),working=false,chosen="",notes="",stepDate=api.today();
-const direct=api.chapter;let checks=[],details=[],baselineStep="";function stateOfStep(){return JSON.stringify([chosen,notes,stepDate,formPeople,fieldDraft,regDraft,checks,details]);}function dirty(){return !!selectedPerson||regEditing||(direct?(direct==="PERS"?JSON.stringify(formPeople)!==JSON.stringify(people):direct==="S01"?JSON.stringify(fieldDraft)!==JSON.stringify(fields):JSON.stringify(regDraft)!==JSON.stringify(registers[direct]||[])):!!baselineStep&&stateOfStep()!==baselineStep);}function canLeave(){return !working&&(!dirty()||confirm("Le modifiche non salvate di questa finestra andranno perse. Continuare?"));}
+const direct=api.chapter;let checks=[],details=[],baselineStep="";function stateOfStep(){return JSON.stringify([chosen,notes,stepDate,formPeople,fieldDraft,regDraft,checks,details]);}function dirty(){return !!selectedPerson||regEditing||(direct?(direct==="PERS"?JSON.stringify(formPeople)!==JSON.stringify(people):fieldDefs[direct]?JSON.stringify(fieldDraft)!==JSON.stringify(fields):JSON.stringify(regDraft)!==JSON.stringify(registers[direct]||[])):!!baselineStep&&stateOfStep()!==baselineStep);}function canLeave(){return !working&&(!dirty()||confirm("Le modifiche non salvate di questa finestra andranno perse. Continuare?"));}
 async function saveDirect(){
  if(working||selectedPerson||regEditing)return;
  working=true;
  const status=$("directStatus");
  try{
   const c=configs.find(c=>c[0]===direct);
-  const pages=direct==="PERS"?[24,29,62,65,66,67]:[...new Set([...(sections.find(x=>x.id===direct)?.pages||[]),...(ITERegisterMap.linked[direct]||[]),...(direct==="S01"?[1]:[])])];
-  const entries=direct==="PERS"?[["people",formPeople]]:direct==="S01"?[["fields",fieldDraft]]:[["registers",{...registers,[direct]:regDraft}]];
-  const previous=direct==="PERS"?people:direct==="S01"?fields:registers;
+  const pages=direct==="PERS"?[24,29,62,65,66,67]:[...new Set([...(sections.find(x=>x.id===direct)?.pages||[]),...(ITERegisterMap.linked[direct]||[]),...(direct==="S01"?[1,24]:direct==="S02"?[24,66]:[])])];
+  const entries=direct==="PERS"?[["people",formPeople]]:fieldDefs[direct]?[["fields",fieldDraft]]:[["registers",{...registers,[direct]:regDraft}]];
+  const previous=direct==="PERS"?people:fieldDefs[direct]?fields:registers;
   if(JSON.stringify(previous)===JSON.stringify(entries[0][1]))throw Error("Non ci sono variazioni da salvare.");
   const next=clone(await api.get("guided")||initial());
   for(const id of [direct,...c[5]]){
-   next.pending=next.pending.filter(x=>x.id!==id);
-   next.pending.push({id,date:api.today(),notes:id===direct?"Variazione registrata nella scheda aziendale.":"Verificare gli effetti della variazione collegata.",pages:id===direct?pages:sections.find(s=>s.id===id)?.pages||[],status:"Da raccordare al PDF",checkedPages:[],autoPages:[],warnings:[]});
+   const prior=next.pending.find(x=>x.id===id), newPages=id===direct?pages:sections.find(s=>s.id===id)?.pages||[];
+   const detail=id===direct?"Variazione registrata nella scheda aziendale.":"Verificare gli effetti della variazione collegata.";
+   const change={...prior,id,date:api.today(),notes:[prior?.notes,detail].filter(Boolean).join("\n"),pages:[...new Set([...(prior?.pages||[]),...newPages])],status:"Da raccordare al PDF",checkedPages:[],autoPages:prior?.autoPages||[],warnings:prior?.warnings||[]};
+   if(prior)Object.assign(prior,change);else next.pending.push(change);
   }
   await api.put([...entries,["guided",next]],direct);
   people=normalizePeople(await api.get("people"));
@@ -59,9 +62,9 @@ function renderDirect(){
  if(direct==="PERS"){
   formPeople=clone(people);
   drawPeople();
- }else if(direct==="S01"){
+ }else if(fieldDefs[direct]){
   fieldDraft={...fields};
-  $("directFields").innerHTML=fieldDefs.S01.filter(([k])=>k==="sedeLegale"||k==="sedeOperativa").map(([k,label])=>'<label for="direct-'+k+'">'+E(label)+'</label><input id="direct-'+k+'" data-field="'+k+'" value="'+E(fields[k]||"")+'">').join("");
+  $("directFields").innerHTML=fieldDefs[direct].map(([k,label])=>'<label for="direct-'+k+'">'+E(label)+'</label><input id="direct-'+k+'" data-field="'+k+'" value="'+E(fields[k]||"")+'">').join("");
   slot.querySelectorAll("[data-field]").forEach(input=>input.oninput=()=>{fieldDraft[input.dataset.field]=input.value.trim();});
  }else{
   ITERegisters.mount($("directFields"),{chapter:direct,rows:registers[direct]||[],today:api.today(),onEditing:v=>regEditing=v,onChange:rows=>regDraft=rows});
@@ -82,5 +85,5 @@ async function advance(c,pages){if(working)return;working=true;try{ITEChecks.com
 if(chosen==="changed"&&ITERegisters.defs[c[0]]&&JSON.stringify(regDraft)!==JSON.stringify(registers[c[0]]||[])){let nextReg={...registers,[c[0]]:regDraft};entries.push(["registers",nextReg]);}if(chosen==="changed"&&c[0]!=="PERS"){if(fieldDefs[c[0]]&&JSON.stringify(fieldDraft)!==JSON.stringify(fields))entries.push(["fields",fieldDraft]);let ss=sections.map(x=>{if(x.id!==c[0])return x;let line="\n\nAggiornamento dichiarato "+stepDate+": "+eventNotes;return {...x,text:x.text.includes(line)?x.text:x.text+line,status:"Da verificare"};});entries.push(["sections",ss]);for(let id of c[5]){let q=n.pending.find(x=>x.id===id);if(!q)n.pending.push({id,date:stepDate,notes:"Verificare effetti del cambiamento collegato.",pages:sections.find(s=>s.id===id)?.pages||[],status:"Da raccordare al PDF",checkedPages:[]});else {q.status="Da raccordare al PDF";q.checkedPages=[];}}}
 let missing=ITEChecks.firstMissing(configs,n.run.answers);if(n.run.step===configs.length-1&&missing<0){let a=Object.values(n.run.answers),record={date:api.today(),mode:n.run.mode,answers:clone(n.run.answers),changed:a.filter(x=>x.answer==="changed").length,verify:a.filter(x=>x.answer==="verify").length,unchanged:a.filter(x=>x.answer==="same").length};n.history.push(record);n.run.finished=true;if(n.run.mode==="mensile")n.lastMonth=api.today().slice(0,7);}else n.run.step=n.run.step===configs.length-1?missing:n.run.step+1;entries.push(["guided",n]);await api.put(entries,c[0]);g=n;sections=await api.get("sections")||sections;people=normalizePeople(await api.get("people"));fields=await api.get("fields")||fields;registers=await api.get("registers")||registers;render();api.message(n.run.finished?"Verifica completata. Le variazioni restano da raccordare al PDF; nessuna revisione creata automaticamente.":"Passaggio salvato.");}catch(e){$("gFeedback").textContent=e.message;}finally{working=false;}}
 if(direct)renderDirect();else render();return {canLeave};}
-return {mount,configs,initial,normalizePeople,validatePerson,nextState,blankRun,followupPrompts,followupNotes};
+return {mount,configs,initial,normalizePeople,validatePerson,nextState,blankRun,followupPrompts,followupNotes,monthlyStatus};
 })();
