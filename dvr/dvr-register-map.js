@@ -10,17 +10,17 @@ function notesText(notes){return (notes||[]).map(n=>date(n.date)+" - "+clean(n.t
 function notice(id,count){return headings[id]+"\n"+count+" variazioni nel registro. Dettagli non riportati per limite di spazio: raccordo manuale necessario. Non sostituisce le valutazioni esistenti.";}
 function box(page,id,xy,text,opts={}){let [x0,y0,x1,y1]=xy;return {page,cell:id,origin:"register-v13",x:x0/W,y:y0/H,w:(x1-x0)/W,h:(y1-y0)/H,text:String(text??""),size:opts.size||9,mode:"replace",background:[1,1,1],align:opts.align||"left",structured:true,at:new Date().toISOString()};}
 const clean=s=>String(s??"").replace(/\s+/g," ").trim();
-const same=(a,b)=>["name","detail","evidence","date","due","confirmed","status","end"].every(k=>String(a?.[k]??"")===String(b?.[k]??""));
+const same=(a,b)=>["name","detail","evidence","date","due","confirmed","status","end","personId"].every(k=>String(a?.[k]??"")===String(b?.[k]??""));
 const date=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s.split("-").reverse().join("/"):"";
 function changedIds(old,next){let om=new Map(old.map(r=>[r.id,r]));return next.filter(r=>!same(r,om.get(r.id))).map(r=>r.id);}
-function summaryLine(r){let a=[clean(r.name),r.status==="Dismesso / cessato"?"CESSATO "+date(r.end):clean(r.status),clean(r.detail)];if(r.date)a.push("Controllo "+date(r.date));if(r.due)a.push("Termine "+date(r.due)+(r.confirmed?" (verificato dall'utente)":" (da confermare)"));if(r.evidence)a.push("Riscontro: "+clean(r.evidence));return a.filter(Boolean).join(" - ");}
-function build(id,baseline,next,docs,notes=[]){
+function summaryLine(r,people){let person=r.personId?people.find(p=>p.id===r.personId):null;let a=[clean(r.name),person?"Addetto: "+clean(person.name)+(person.active===false?" (cessato)":""):"",r.status==="Dismesso / cessato"?"CESSATO "+date(r.end):clean(r.status),clean(r.detail)];if(r.date)a.push("Controllo "+date(r.date));if(r.due)a.push("Termine "+date(r.due)+(r.confirmed?" (verificato dall'utente)":" (da confermare)"));if(r.evidence)a.push("Riscontro: "+clean(r.evidence));return a.filter(Boolean).join(" - ");}
+function build(id,baseline,next,docs,notes=[],people=[]){
  const patches=[],warnings=[],region=regions[id],touched=new Set(changedIds(baseline,next)),rows=next.filter(r=>touched.has(r.id));
  if(!region)return {patches,warnings:["Capitolo "+id+": raccordo manuale delle pagine originali necessario."],pages:[]};
  const [page,x0,y0,x1,y1]=region;
  if(rows.length||(guarded.includes(id)&&notes.length)){
   let heading=headings[id];
-  let text=[heading,notesText(guarded.includes(id)?notes:[]),rows.map(summaryLine).join("\n"),"Dati dichiarati: verificare coerenza con il testo e gli allegati. Non costituisce nuova valutazione tecnica."].filter(Boolean).join("\n");
+  let text=[heading,notesText(guarded.includes(id)?notes:[]),rows.map(r=>summaryLine(r,people)).join("\n"),"Dati dichiarati: verificare coerenza con il testo e gli allegati. Non costituisce nuova valutazione tecnica."].filter(Boolean).join("\n");
   let count=rows.length+(guarded.includes(id)?notes.length:0);
   if(id==="S14")text=heading+"\nVariazioni registrate nel fascicolo riservato. Verificare protocollo, mansioni, adempimenti e scadenze con il medico competente. Nessun dettaglio individuale riportato in questa sezione. Non costituisce giudizio di idoneità.";
   if(text.length>Math.floor((y1-y0)/10)*80){warnings.push("Pagina "+page+": elenco esteso, consultare il registro completo e raccordare manualmente il PDF.");text=notice(id,count);}
