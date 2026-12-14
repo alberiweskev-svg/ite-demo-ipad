@@ -185,6 +185,10 @@ async function importHistoric(){if(!privateMode||busy)return;busy=true;try{if(aw
 async function guidedPut(entries,chapter){
  if(!privateMode||busy||patchBusy)throw Error("Archivio bloccato o altra operazione in corso.");busy=true;try{
  let p=entries.find(x=>x[0]==="people"),f=entries.find(x=>x[0]==="fields"),reg=entries.find(x=>x[0]==="registers"),noteEntry=entries.find(x=>x[0]==="registerNotes");
+ const priorFields=f?await get("fields")||{}:{};
+ const siteChanged=!!f&&["sedeLegale","sedeOperativa"].some(k=>String(priorFields[k]??"")!==String(f[1][k]??""));
+ if(f)ITEMap.validateSites(priorFields,f[1]);
+ if(siteChanged&&master?.sha256!==ITEMap.masterHash)throw Error("Modello PDF non riconosciuto: variazione sede non salvata. Verificare il fascicolo prima di riprovare.");
  if(!p&&!f&&!reg&&!noteEntry){await putMany(entries);return;}
  let g=entries.find(x=>x[0]==="guided")?.[1],warnings=[],patches=[],jobsPages=[],regIds=[],dropCells=new Set(),reviewPages=[];
  let prior=await get("registers")||ITERegisters.seed(await get("sections")||[],await get("docs")||[]),baseline=await get("registerBaseline");
@@ -199,9 +203,9 @@ async function guidedPut(entries,chapter){
   let d=await PDFLib.PDFDocument.load(await master.blob.arrayBuffer()),font=await d.embedFont(PDFLib.StandardFonts.Helvetica),bold=await d.embedFont(PDFLib.StandardFonts.HelveticaBold);
   let jobs=[];
   if(p){let m=ITEMap.roster(await get("people")||[],p[1]);jobs.push(...m.patches);warnings.push(...m.warnings);}
-  if(f){let m=ITEMap.fields(await get("fields")||{},f[1]);jobs.push(...m.patches);warnings.push(...m.warnings);}
+  if(f){let m=ITEMap.fields(priorFields,f[1]);jobs.push(...m.patches);warnings.push(...m.warnings);}
   if(regIds.length){let docs=await get("docs")||[],current=reg?reg[1]:prior,notes=noteEntry?noteEntry[1]:await get("registerNotes")||{};for(let id of regIds){let m=ITERegisterMap.build(id,baseline[id]||[],current[id]||[],docs,notes[id]||[],currentPeople,personChanges.size>0||!!g?.pending?.some(x=>x.id==="PERS"));jobs.push(...m.patches);warnings.push(...m.warnings);reviewPages.push(...m.pages);dropCells.add("register-"+id);if(id==="S15")for(let i=0;i<3;i++)for(let k of ["date","due","state"])dropCells.add("course-"+i+"-"+k);}}
-  jobsPages=[...new Set([...jobs.map(q=>q.page),...reviewPages])];for(let q of jobs){try{let fit=ITEMap.fit(q,q.bold?bold:font,rectFor(d.getPage(q.page-1),q),wrapText);patches.push({...q,...fit});}catch(e){warnings.push(e.message);if(q.fallbackText){try{let f={...q,text:q.fallbackText};patches.push({...f,...ITEMap.fit(f,font,rectFor(d.getPage(f.page-1),f),wrapText)});}catch(err){warnings.push("Impossibile inserire avviso a pagina "+q.page+": intervenire manualmente.");dropCells.delete(q.cell);}}else dropCells.delete(q.cell);}}
+  jobsPages=[...new Set([...jobs.map(q=>q.page),...reviewPages])];for(let q of jobs){try{let fit=ITEMap.fit(q,q.bold?bold:font,rectFor(d.getPage(q.page-1),q),wrapText);patches.push({...q,...fit});}catch(e){warnings.push(e.message);if(q.fallbackText){try{let f={...q,text:q.fallbackText};patches.push({...f,...ITEMap.fit(f,font,rectFor(d.getPage(f.page-1),f),wrapText)});}catch(err){if(q.requiredFit)throw Error("Indirizzo non inseribile a pagina "+q.page+": nessuna variazione salvata. Verificare la mappatura del campo.");warnings.push("Impossibile inserire avviso a pagina "+q.page+": intervenire manualmente.");dropCells.delete(q.cell);}}else {if(q.requiredFit)throw Error("Indirizzo troppo lungo a pagina "+q.page+": nessuna variazione salvata. Inserire un indirizzo completo ma più compatto, oppure adeguare il modello.");dropCells.delete(q.cell);}}}
  }
  if(g){
   let ids=p?["PERS"]:[];if(f)ids.push(chapter==="S02"?"S02":"S01");ids.push(...regIds);
