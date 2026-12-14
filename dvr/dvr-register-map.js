@@ -13,15 +13,17 @@ const clean=s=>String(s??"").replace(/\s+/g," ").trim();
 const same=(a,b)=>["name","detail","evidence","date","due","confirmed","status","end","personId"].every(k=>String(a?.[k]??"")===String(b?.[k]??""));
 const date=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")?s.split("-").reverse().join("/"):"";
 function changedIds(old,next){let om=new Map(old.map(r=>[r.id,r]));return next.filter(r=>!same(r,om.get(r.id))).map(r=>r.id);}
-function summaryLine(r,people){let person=r.personId?people.find(p=>p.id===r.personId):null;let a=[clean(r.name),person?"Addetto: "+clean(person.name)+(person.active===false?" (cessato)":""):"",r.status==="Dismesso / cessato"?"CESSATO "+date(r.end):clean(r.status),clean(r.detail)];if(r.date)a.push("Controllo "+date(r.date));if(r.due)a.push("Termine "+date(r.due)+(r.confirmed?" (verificato dall'utente)":" (da confermare)"));if(r.evidence)a.push("Riscontro: "+clean(r.evidence));return a.filter(Boolean).join(" - ");}
-function build(id,baseline,next,docs,notes=[],people=[]){
- const patches=[],warnings=[],region=regions[id],touched=new Set(changedIds(baseline,next)),rows=next.filter(r=>touched.has(r.id));
+function summaryLine(r,people){let person=ITERegisters.personOf(r,people),personState=ITERegisters.personRecordState(r,person);let a=[clean(r.name),person?"Addetto: "+clean(person.name)+(person.active===false?" (cessato)":""):"",r.status==="Dismesso / cessato"?"CESSATO "+date(r.end):clean(r.status),personState,clean(r.detail)];if(r.date)a.push("Controllo "+date(r.date));if(r.due)a.push("Termine "+date(r.due)+(r.confirmed?" (verificato dall'utente)":" (da confermare)"));if(r.evidence)a.push("Riscontro: "+clean(r.evidence));return a.filter(Boolean).join(" - ");}
+function build(id,baseline,next,docs,notes=[],people=[],peopleReview=false){
+ const patches=[],warnings=[],region=regions[id],touched=new Set(changedIds(baseline,next));
+ if(ITERegisters.personalChapters.includes(id))for(let r of next)if(ITERegisters.personRecordState(r,ITERegisters.personOf(r,people)))touched.add(r.id);
+ const rows=next.filter(r=>touched.has(r.id)),review=peopleReview&&["S14","S15"].includes(id);
  if(!region)return {patches,warnings:["Capitolo "+id+": raccordo manuale delle pagine originali necessario."],pages:[]};
  const [page,x0,y0,x1,y1]=region;
- if(rows.length||(guarded.includes(id)&&notes.length)){
+ if(rows.length||(guarded.includes(id)&&notes.length)||review){
   let heading=headings[id];
-  let text=[heading,notesText(guarded.includes(id)?notes:[]),rows.map(r=>summaryLine(r,people)).join("\n"),"Dati dichiarati: verificare coerenza con il testo e gli allegati. Non costituisce nuova valutazione tecnica."].filter(Boolean).join("\n");
-  let count=rows.length+(guarded.includes(id)?notes.length:0);
+  let text=[heading,review?"Variazione del personale: riesaminare gli adempimenti applicabili.":"",notesText(guarded.includes(id)?notes:[]),rows.map(r=>summaryLine(r,people)).join("\n"),"Dati dichiarati: verificare coerenza con il testo e gli allegati. Non costituisce nuova valutazione tecnica."].filter(Boolean).join("\n");
+  let count=rows.length+(guarded.includes(id)?notes.length:0)+(review?1:0);
   if(id==="S14")text=heading+"\nVariazioni registrate nel fascicolo riservato. Verificare protocollo, mansioni, adempimenti e scadenze con il medico competente. Nessun dettaglio individuale riportato in questa sezione. Non costituisce giudizio di idoneità.";
   if(text.length>Math.floor((y1-y0)/10)*80){warnings.push("Pagina "+page+": elenco esteso, consultare il registro completo e raccordare manualmente il PDF.");text=notice(id,count);}
   let p=box(page,"register-"+id,[x0,y0,x1,y1],text,{size:9});p.fallbackText=id==="S14"?heading+"\nRiesame da completare con il medico competente. Consultare il fascicolo riservato.":notice(id,count);patches.push(p);
@@ -30,10 +32,10 @@ function build(id,baseline,next,docs,notes=[],people=[]){
  // Existing course cells are anchored by the immutable three-document seed.
  if(id==="S15"){let bounds=[[166.7,199.5],[200.5,223.5],[224.5,247.5]];for(let i=0;i<Math.min(3,docs.length);i++){
   let old=baseline.find(r=>r.id===(docs[i].id||"DOC-"+(i+1))),r=next.find(r=>r.id===old?.id);if(!old||!r||!touched.has(r.id))continue;
-  if(r.name!==old.name||r.detail!==old.detail||r.status==="Dismesso / cessato"){warnings.push("Pagina 67, riga "+(i+1)+": corso/addetto modificato o cessato; verificare manualmente la riga storica.");continue;}
+  let person=ITERegisters.personOf(r,people),personState=ITERegisters.personRecordState(r,person);if(r.name!==old.name||r.detail!==old.detail){warnings.push("Pagina 67, riga "+(i+1)+": corso/addetto modificato; verificare manualmente la riga storica.");continue;}
   let [y0,y1]=bounds[i];if(r.date!==old.date)patches.push(box(67,"course-"+i+"-date",[304,y0,371,y1],date(r.date),{size:9}));
   if(r.due!==old.due)patches.push(box(67,"course-"+i+"-due",[373,y0,455.5,y1],date(r.due),{size:9}));
-  if(r.confirmed!==old.confirmed||r.status!==old.status)patches.push(box(67,"course-"+i+"-state",[458,y0,546,y1],r.confirmed?"Data verificata":"Da verificare",{size:8}));
+  if(personState||r.confirmed!==old.confirmed||r.status!==old.status)patches.push(box(67,"course-"+i+"-state",[458,y0,546,y1],r.status==="Dismesso / cessato"?"Voce cessata":personState||(r.confirmed?"Data verificata":"Da verificare"),{size:8}));
  }}
  return {patches,warnings,pages:[...new Set([page,...(linked[id]||[])])],touched:[...touched]};
 }
