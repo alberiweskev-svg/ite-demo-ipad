@@ -13,6 +13,7 @@ async function validateContent(meta,seq,entries,key,progress=()=>{}){
  let work=await read("work"),copies=await read("copies"),people=await read("people"),issues=await read("issues"),sections=await read("sections"),docs=await read("docs");
  if(!work||work.seq!==seq||!Array.isArray(work.patches)||!Array.isArray(copies)||!Array.isArray(people)||!Array.isArray(issues)||!Array.isArray(sections)||!Array.isArray(docs))throw Error("Struttura o progressivo incoerente.");
  ITERevision.validateIndex(work,copies,seq,[...map.keys()]);
+ ITERevision.preflight(work.patches,114);
  let master=await read("master"),numbers=new Set();for(let c of copies){if(!Number.isSafeInteger(c.seq)||c.seq>seq||numbers.has(c.seq)||!map.has("private:copy-"+c.seq))throw Error("Registro revisioni incoerente.");numbers.add(c.seq);}
  for(let k of map.keys())if(/^private:copy-\d+$/.test(k)&&!numbers.has(Number(k.slice(13))))throw Error("Copia priva di riferimento nel registro.");
  for(let [k,v] of map){
@@ -25,6 +26,7 @@ async function validateContent(meta,seq,entries,key,progress=()=>{}){
    let d=await PDFLib.PDFDocument.load(a),expected={original:102,master:114,historic:249}[name];if(d.getPageCount()!==expected)throw Error("Numero pagine non valido: "+name);
   }else if(/^copy-\d+$/.test(name)){
    let ref=copies.find(c=>c.seq===Number(name.slice(5)));if(!ref||!(obj?.blob instanceof Blob)||obj.seq!==ref.seq||obj.pages!==ref.pages)throw Error("Copia non coerente con il registro.");
+   if(obj.snapshot?.patches!==undefined)ITERevision.preflight(obj.snapshot.patches,114);
    let verified=await ITERevision.verify(obj.blob,master,114);if((obj.sha256||ref.sha256)&&(!obj.sha256||obj.sha256!==ref.sha256||verified.sha256!==obj.sha256))throw Error("Impronta della revisione non coerente.");
   }
  }
