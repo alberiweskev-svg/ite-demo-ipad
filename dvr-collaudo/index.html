@@ -19,7 +19,7 @@ button:focus-visible,a.btn:focus-visible,input:focus-visible,select:focus-visibl
  .dvr-menu button{min-height:76px}
  #dvrFull iframe{height:65vh}
 }
-</style></head><body><div role="status" style="padding:12px 16px;background:#fff2cf;color:#503b11;border-bottom:1px solid #d5b66b"><strong>AMBIENTE DI COLLAUDO 23R – ARCHIVIO SEPARATO</strong><br>Questa versione non modifica l’archivio della versione ordinaria. Usare dati fittizi per le prove; non importare documenti riservati in dispositivi non fidati. Non costituisce un DVR emesso.</div>
+</style></head><body><div role="status" style="padding:12px 16px;background:#fff2cf;color:#503b11;border-bottom:1px solid #d5b66b"><strong>AMBIENTE DI COLLAUDO 23R – ARCHIVIO SEPARATO</strong><br>Questa versione non modifica l’archivio della versione ordinaria. Usare dati fittizi per le prove; non importare documenti riservati in dispositivi non fidati. Non costituisce un DVR emesso.<br><a class="btn" href="diagnostica.html" style="margin-top:8px">TEST COMPATIBILITÀ DEL DISPOSITIVO</a></div>
 <header><h1>I.T.E. | DVR & SICUREZZA</h1><p>COLLAUDO 23 WEB · Archivio aziendale locale · Revisioni non emesse</p></header>
 <nav id="nav" aria-label="Menu"></nav><main><div class="warning" id="demoWarning" hidden>Modalità dimostrativa: usare solo dati fittizi nelle schede generali. Nessuna certificazione di conformità.</div><div id="feedback" role="status" aria-live="polite"></div><section id="view"></section></main><footer>I.T.E. – Prototipo browser · Nessun servizio AI, invio e-mail o notifica a programma chiuso attivo.</footer>
 <script>
@@ -40,7 +40,7 @@ const templates=[
 ["R12","Rischio incendio e procedure","Alta","75–77","Verificare presidi, formazione, emergenze e applicabilità delle attività soggette.","Non dedurre l'esenzione dal solo nome deposito.","D.P.R. 151/2011; D.M. 1, 2, 3 settembre 2021","Datore di lavoro / tecnico se necessario","Sono verificate condizioni, procedure e obblighi?"]
 ];
 const initial=()=>({version:5,revision:"03 (proposta)",issues:templates.map(t=>({id:t[0],title:t[1],priority:t[2],page:t[3],do:t[4],dont:t[5],law:t[6],owner:t[7],question:t[8],answer:"Da verificare",notes:"",due:"",done:"",evidence:"",status:"Aperta"})),history:[],events:[],people:[],deadlines:[],reviews:[]});
-const KEY="ite-dvr-demo-v05";let state=initial(), storage=true, screen="home", active=null,step=0,draft=null,originalURL=null,originalBytes=null,pdfURL=null;
+const KEY="ite-dvr-collaudo-demo-v01";let state=initial(), storage=true, screen="home", active=null,step=0,draft=null,originalURL=null,originalBytes=null,pdfURL=null;
 function valid(s){return s&&s.version===5&&Array.isArray(s.issues)&&s.issues.length===templates.length&&s.issues.every((x,i)=>x.id===templates[i][0]&&typeof x.status==="string")&&["history","events","people","deadlines","reviews"].every(k=>Array.isArray(s[k]));}
 try{let raw=localStorage.getItem(KEY);if(raw){let x=JSON.parse(raw);if(valid(x))state=x;else throw Error("Archivio non valido");}}catch(e){storage=false;}
 function msg(s){$("feedback").textContent=s;}
