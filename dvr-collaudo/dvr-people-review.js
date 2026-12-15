@@ -16,14 +16,19 @@ function inspect(text,page,patterns){
 }
 async function scan(doc,people,alive=()=>true){
  if(!doc||!Number.isInteger(doc.numPages)||doc.numPages<1)throw Error("PDF base non disponibile.");
- const patterns=pattern(people),rows=[],failures=[];
+ const patterns=pattern(people),rows=[],failures=[],withoutText=[];
  for(let n=1;n<=doc.numPages;n++){
   if(!alive())throw Error("Sessione cambiata: controllo interrotto.");
-  try{const pg=await doc.getPage(n),text=await pg.getTextContent(),row=inspect(text.items.map(x=>x.str||"").join(" "),n,patterns);if(row)rows.push(row);}
-  catch(err){failures.push(n);}
+  try{
+   const pg=await doc.getPage(n),text=await pg.getTextContent();
+   const content=text.items.map(x=>x.str||"").join(" ");
+   if(!norm(content)){withoutText.push(n);continue;}
+   const row=inspect(content,n,patterns);
+   if(row)rows.push(row);
+  }catch(err){failures.push(n);}
  }
  if(!alive())throw Error("Sessione cambiata: controllo interrotto.");
- return {pages:doc.numPages,rows,failures};
+ return {pages:doc.numPages,rows,failures,withoutText};
 }
 return {reviewPages,norm,pattern,inspect,scan};
 })();
