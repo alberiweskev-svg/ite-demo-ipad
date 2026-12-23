@@ -41,6 +41,8 @@ function validate(db){
  const ids=new Set();for(const d of db.documenti){ensure(typeof d.id==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(d.id)&&!ids.has(d.id),'ID documento duplicato o non valido');ids.add(d.id);ensure(db.workflow.interventi.some(i=>i.id===d.interventoId),'Intervento documento mancante');ensure(['DICO','DIRI','POS','CAD','GAS','ALLEGATO'].includes(d.tipo)&&text(d.nome)&&/\.pdf$/i.test(d.nome),'Metadati PDF non validi');}
  for(const m of db.movimenti)ensure(db.workflow.fatture.some(f=>f.id===m.fatturaId&&f.tipo===m.tipo),'Movimento senza documento coerente');
  validateTechnical(db);
+ const docs=typeof module==='object'&&module.exports?require('./documents303.js'):globalThis.ITEDocuments303;
+ ensure(docs,'Modulo allegati non disponibile');docs.validate(db);
  return true;
 }
 function mutate(db,revision,action,fn){validate(db);ensure(db.revision===revision,'Conflitto revisione: ricaricare');const n=copy(db);fn(n);n.revision++;n.audit.push({revision:n.revision,azione:action});validate(n);return n;}
